@@ -1,0 +1,14 @@
+import type { FastifyPluginAsync } from 'fastify';
+import { env } from '../env.js';
+
+// Rota de verificação de saúde da API
+export const healthRoutes: FastifyPluginAsync = async (app) => {
+  app.get('/health', async () => ({
+    status: 'ok',
+    servico: 'agente-ia-rh-backend',
+    versao: '0.1.0',
+    // Sem chave da Anthropic, o simulador usa respostas roteirizadas
+    llm: env.ANTHROPIC_API_KEY ? 'claude' : 'roteirizado',
+    horario: new Date().toISOString(),
+  }));
+};
