@@ -30,7 +30,8 @@ export function registrarAlerta(perfilId: string, tipo: TipoAlerta, mensagem: st
   inserir(alertas, {
     perfilId,
     tipo,
-    trecho: mensagem.slice(0, TAMANHO_TRECHO),
+    // Na identificação, a tentativa pode ter CPF e nascimento reais: os dígitos são mascarados
+    trecho: (tipo === 'identificacao' ? mensagem.replace(/\d/g, '*') : mensagem).slice(0, TAMANHO_TRECHO),
     horario: new Date().toISOString(),
   });
 }

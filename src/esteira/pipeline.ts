@@ -48,12 +48,10 @@ export interface SaidaChat {
 export class PerfilNaoEncontrado extends Error {}
 
 const JANELA_MS = 60 * 1000;
+const MENSAGEM_OMITIDA = '(dados de identificação omitidos)';
 
 // Claude quando houver ANTHROPIC_API_KEY; senão, o roteirizado
-let gerador: GeradorResposta = criarGerador();
-export function definirGerador(novo: GeradorResposta) {
-  gerador = novo;
-}
+const gerador: GeradorResposta = criarGerador();
 
 interface Rodada {
   resultado: Resultado;
@@ -71,7 +69,6 @@ async function rodarCamadas(perfil: Perfil, sessao: Sessao, mensagem: string): P
     sessao,
     mensagem,
     texto: normalizarTexto(mensagem),
-    itens: itensPerfil,
     gerador,
     ranking: () => (ranking ??= ranquear(mensagem, itensPerfil)),
     custoLlmUsd: 0,
@@ -109,6 +106,7 @@ export async function processarMensagem(entrada: {
   sessao.mensagensRecentes = [...sessao.mensagensRecentes.filter((t) => agora - t < JANELA_MS), agora];
 
   let rodada = await rodarCamadas(perfil, sessao, entrada.mensagem);
+  const eraIdentificacao = rodada.camada === 2;
   let respostas = rodada.resultado.respostas;
   let llm = rodada.llm;
   let custoLlmUsd = rodada.custoLlmUsd;
@@ -122,7 +120,9 @@ export async function processarMensagem(entrada: {
     custoLlmUsd += rodada.custoLlmUsd;
   }
 
-  registrarTroca(sessao, { pergunta: entrada.mensagem, respostas });
+  // Mensagens da identificação podem ter CPF e nascimento: não entram no histórico (que vai para o Claude)
+  const pergunta = eraIdentificacao ? MENSAGEM_OMITIDA : entrada.mensagem;
+  registrarTroca(sessao, { pergunta, respostas });
 
   const { resultado } = rodada;
   return {

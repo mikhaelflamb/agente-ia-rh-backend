@@ -1,97 +1,182 @@
 # agente-ia-rh-backend
 
-API da página de demonstração de um agente de IA de RH (Fastify + TypeScript).
+API da página de demonstração de um agente de IA de RH que atende colaboradores pelo WhatsApp. O simulador do front-end envia as mensagens para cá, e a API responde passando cada mensagem por uma esteira de 8 camadas.
 
-## Requisitos
+## O que é e o que não é
+
+**É** uma demonstração local:
+
+- roda na sua máquina com Node.js (Fastify + TypeScript);
+- usa só **dados fictícios** (perfis, telefones, datas de nascimento e CPFs inventados, marcados com `"ficticio": true`);
+- não tem banco de dados: a base de conhecimento fica em arquivos JSON no repositório, e sessões, alertas e lacunas ficam em memória;
+- funciona sem IA (respostas roteirizadas) e, opcionalmente, com o Claude na camada 7.
+
+**Não é** um sistema de produção: não se conecta ao WhatsApp, não consulta o cadastro real de colaboradores, não guarda histórico e não tem autenticação.
+
+## Pré-requisitos
 
 - Node.js 20 ou superior
+- PowerShell ou outro terminal
 
-## Configuração
+## Instalação
 
-```bash
+```powershell
 npm install
-cp .env.example .env
+Copy-Item .env.example .env
 ```
 
-Edite o `.env` conforme necessário. A `ANTHROPIC_API_KEY` é opcional: sem ela, o simulador usa respostas roteirizadas.
+## Variáveis do `.env`
+
+Todas são opcionais; sem o `.env`, a API sobe com os valores padrão e sem IA.
+
+| Variável | Padrão | Para que serve |
+| --- | --- | --- |
+| `PORT` | `3333` | Porta HTTP da API |
+| `HOST` | `127.0.0.1` | Endereço de escuta (use `0.0.0.0` para expor na rede) |
+| `CORS_ORIGIN` | `http://localhost:5173` | Origens do front-end aceitas no CORS, separadas por vírgula |
+| `NODE_ENV` | `development` | Em `production`, os logs saem em JSON em vez do formato legível |
+| `ANTHROPIC_API_KEY` | vazia | Chave da Anthropic. Com ela, a camada 7 usa o Claude; vazia, usa o roteirizado |
+| `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Modelo do Claude |
+| `LLM_MAX_TOKENS` | `400` | Máximo de tokens na resposta do Claude |
+| `LLM_TIMEOUT_MS` | `15000` | Tempo máximo de espera pelo Claude; depois disso, usa o roteirizado |
+| `LLM_LIMITE_POR_MINUTO` | `20` | Máximo de chamadas ao Claude por minuto, por processo |
+| `LLM_PRECO_ENTRADA_USD_MTOK` | `0.10` | US$ por milhão de tokens de entrada (Haiku 5.5, conferido em 21/10/2026) |
+| `LLM_PRECO_SAIDA_USD_MTOK` | `0.50` | US$ por milhão de tokens de saída |
+| `LLM_PRECO_CACHE_LEITURA_USD_MTOK` | `0.01` | US$ por milhão de tokens lidos do cache de prompt |
+| `LLM_PRECO_CACHE_ESCRITA_USD_MTOK` | `0.125` | US$ por milhão de tokens gravados no cache de prompt |
+| `LLM_ORCAMENTO_DIARIO_USD` | `0.50` | Gasto máximo por dia com o Claude; ao atingir, usa o roteirizado até o dia seguinte |
+| `LIMIAR_APROVADA` | `0.55` | Similaridade mínima para a camada 6 devolver uma resposta aprovada |
+| `LIMIAR_GERADA` | `0.25` | Similaridade mínima para a camada 7 tentar gerar uma resposta |
+
+Os preços servem só para calcular o custo exibido; atualize-os se trocar de modelo.
 
 ## Como rodar
 
-```bash
-npm run dev        # desenvolvimento (recarrega ao salvar)
-npm run build      # compila para dist/
-npm start          # executa a versão compilada
-npm run lint       # ESLint
-npm run typecheck  # checagem de tipos
+```powershell
+npm run dev          # desenvolvimento (recarrega ao salvar)
+npm run build        # compila para dist/
+npm start            # executa a versão compilada
+npm test             # testes (nunca chamam o Claude)
+npm run lint         # ESLint
+npm run typecheck    # checagem de tipos
+npm run teste:claude # teste manual com o Claude de verdade (gasta centavos)
 ```
 
-Verificação: `GET http://127.0.0.1:3333/api/health`
+Ao subir, a API registra um resumo com a porta, o modo da LLM, o modelo, o orçamento diário e a quantidade de itens e perfis. Ctrl+C encerra o servidor de forma limpa.
+
+Cada mensagem do chat gera uma linha de log com o perfil, a camada, o modo da LLM, os tokens, o custo e a duração. O texto do colaborador aparece só até os 40 primeiros caracteres; dados de confirmação e a chave nunca vão para o log.
+
+## Mapa da esteira
+
+Cada mensagem passa pelas camadas em ordem. A primeira que resolver responde, e as seguintes são puladas. A orquestração fica em `src/esteira/pipeline.ts`.
+
+| Camada | O que faz | Arquivo |
+| --- | --- | --- |
+| 1. Recepção e controle | Recusa mensagem vazia, com mais de 500 caracteres ou mais de 10 por minuto | `src/esteira/camadas/camada1-controle.ts` |
+| 2. Identificação | Bloqueia número não cadastrado; pede data de nascimento e 3 primeiros dígitos do CPF; bloqueia após 3 erros | `src/esteira/camadas/camada2-identificacao.ts` |
+| 3. Atendimento humano ativo | Com atendente na conversa, só encaminha; "encerrar atendimento" volta ao bot | `src/esteira/camadas/camada3-atendente.ts` |
+| 4. Comandos e mensagens padrão | Saudação, agradecimento, pedido de atendente (transbordo) e "sair" | `src/esteira/camadas/camada4-comandos.ts` |
+| 5. Filtro de segurança | Ofensas, tentativas de burla e assuntos fora de escopo (listas em `src/esteira/listas-seguranca.ts`) | `src/esteira/camadas/camada5-seguranca.ts` |
+| 6. Respostas aprovadas | Busca a resposta aprovada mais parecida entre os itens liberados para o perfil | `src/esteira/camadas/camada6-aprovadas.ts` |
+| 7. Resposta gerada | Claude (ou roteirizado) a partir dos itens mais próximos; confiança abaixo de 0.5 segue para a 8 | `src/esteira/camadas/camada7-gerada.ts` |
+| 8. Sem certeza | Registra a lacuna e oferece atendente; na segunda vez seguida, faz transbordo | `src/esteira/camadas/camada8-sem-certeza.ts` |
+
+Arquivos de apoio: `busca.ts` (similaridade), `gerador.ts` e `gerador-claude.ts` (camada 7), `prompt-sistema.ts`, `orcamento.ts`, `sessoes.ts`, `registros.ts` (alertas e lacunas), `normalizar.ts` e `mensagens.ts`.
 
 ## Endpoints
 
-Todos sob o prefixo `/api`. Os dados ficam em JSON dentro do repositório (`src/data/`) e são validados com zod na carga; a API não sobe se algum arquivo estiver fora do formato. Todos os perfis são fictícios.
+Todos ficam sob o prefixo `/api`. Os erros sempre voltam em JSON, no formato `{ "erro": "mensagem em português" }`: 400 para entrada inválida (com o nome do campo), 404 para rota ou perfil inexistente e 413 para corpo acima de 10 KB. Nenhuma rota devolve dados de confirmação (CPF ou nascimento).
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| GET | `/health` | Verificação de saúde |
-| GET | `/perfis` | Perfis de demonstração, sem os dados de confirmação (nascimento e CPF) |
-| GET | `/base` | Todos os itens da base de conhecimento e os temas. Com `?perfilId=bruno`, só os itens liberados para aquele perfil (404 se o perfil não existir) |
+| GET | `/health` | Situação da API, modo da LLM, modelo, gasto do dia e orçamento |
+| GET | `/perfis` | Perfis de demonstração, sem os dados de confirmação |
+| GET | `/base` | Itens da base e temas; com `?perfilId=`, só os itens liberados para aquele perfil |
 | GET | `/temas` | Os 9 temas, em ordem, com a situação de cada um |
-| POST | `/chat` | Passa a mensagem pela esteira de 8 camadas e devolve a resposta do bot |
-| POST | `/chat/reiniciar` | Apaga a sessão: `{ "sessaoId": "..." }` |
-| GET | `/alertas` | Alertas de identificação, conduta e burla (em memória, mais recentes primeiro) |
-| GET | `/lacunas` | Perguntas que o bot não soube responder (em memória, mais recentes primeiro) |
+| POST | `/chat` | Passa a mensagem pela esteira e devolve a resposta do bot |
+| POST | `/chat/reiniciar` | Apaga uma sessão |
+| GET | `/alertas` | Alertas de identificação, conduta e burla, mais recentes primeiro |
+| GET | `/lacunas` | Perguntas sem resposta, mais recentes primeiro |
 
-## Chat (esteira de camadas)
-
-Entrada: `{ perfilId, mensagem, sessaoId? }`. Sem `sessaoId` (ou com um expirado), uma sessão nova é criada; reenvie o `sessaoId` devolvido nas mensagens seguintes. Sessões, alertas e lacunas ficam só em memória (a sessão expira após 2 horas sem uso).
-
-As camadas, em ordem: 1 recepção e controle, 2 identificação, 3 atendimento humano ativo, 4 comandos e mensagens padrão, 5 filtro de segurança, 6 respostas aprovadas, 7 resposta gerada, 8 sem certeza. A resposta traz a camada que resolveu, a `trilha` de cada camada (passou, resolveu ou pulou), o estado da sessão, a confiança (camadas 6 a 8), os itens usados, se houve transbordo e o custo. A camada 7 usa o Claude quando há chave configurada (veja abaixo); sem chave, é roteirizada e `custo.llmUsd` é 0. O campo `llm` diz como a resposta foi gerada: `claude`, `roteirizado`, `fallback` (o Claude falhou ou demorou) ou `orcamento-esgotado`, com o modelo e os tokens quando houve chamada.
-
-Os limiares de similaridade ficam no `.env`: `LIMIAR_APROVADA` (padrão 0.55) e `LIMIAR_GERADA` (padrão 0.25). Os textos fixos do bot ficam todos em `src/esteira/mensagens.ts`.
-
-Exemplo em PowerShell (dados de confirmação do perfil fictício do Bruno):
+### Exemplos em PowerShell
 
 ```powershell
-$url = 'http://127.0.0.1:3333/api/chat'
-$r = Invoke-RestMethod $url -Method Post -ContentType 'application/json' -Body (@{ perfilId = 'bruno'; mensagem = 'qual o valor do vale?' } | ConvertTo-Json)
-$r.respostas   # pede a data de nascimento e os 3 primeiros dígitos do CPF
+$api = 'http://127.0.0.1:3333/api'
 
-$r = Invoke-RestMethod $url -Method Post -ContentType 'application/json' -Body (@{ perfilId = 'bruno'; mensagem = '12/03/1990, 123'; sessaoId = $r.sessaoId } | ConvertTo-Json)
-$r.respostas   # confirma e já responde a dúvida pendente
-$r.camada      # 6
+Invoke-RestMethod "$api/health"
+Invoke-RestMethod "$api/perfis"
+Invoke-RestMethod "$api/temas"
+(Invoke-RestMethod "$api/base?perfilId=carla").itens | Select-Object id, perguntaPrincipal
+
+# Chat: a 1ª mensagem pede a identificação e guarda a dúvida
+$corpo = @{ perfilId = 'bruno'; mensagem = 'qual o valor do vale?' } | ConvertTo-Json
+$r = Invoke-RestMethod "$api/chat" -Method Post -ContentType 'application/json' -Body $corpo
+$r.respostas
+
+# Confirmação com os dados fictícios do Bruno: confirma e já responde a dúvida
+$corpo = @{ perfilId = 'bruno'; mensagem = '12/03/1990, 123'; sessaoId = $r.sessaoId } | ConvertTo-Json
+$r = Invoke-RestMethod "$api/chat" -Method Post -ContentType 'application/json' -Body $corpo
+$r.respostas
+$r.camada        # 6
+$r.trilha | Format-Table
+
+# Reiniciar a conversa
+$corpo = @{ sessaoId = $r.sessaoId } | ConvertTo-Json
+Invoke-RestMethod "$api/chat/reiniciar" -Method Post -ContentType 'application/json' -Body $corpo
+
+Invoke-RestMethod "$api/alertas"
+Invoke-RestMethod "$api/lacunas"
 ```
+
+### Resposta do `/chat`
+
+| Campo | Conteúdo |
+| --- | --- |
+| `sessaoId` | Reenvie nas mensagens seguintes; sem ele (ou se expirou), uma sessão nova é criada |
+| `respostas` | Um ou mais balões do bot |
+| `camada` | Camada que resolveu (1 a 8) |
+| `trilha` | Cada camada com `passou`, `resolveu` ou `pulou`, para acender a esteira no front |
+| `estadoSessao` | `aguardando-confirmacao`, `identificado`, `bloqueado` ou `com-atendente` |
+| `confianca` | De 0 a 1, nas camadas 6 a 8 |
+| `itensUsados` | Itens da base usados na resposta |
+| `transbordo` | `true` quando a conversa foi passada para um atendente |
+| `custo` | `mensagensBot` (balões enviados) e `llmUsd` (custo real do Claude) |
+| `llm` | `modo` (`claude`, `roteirizado`, `fallback` ou `orcamento-esgotado`) e, quando houve chamada, modelo e tokens |
 
 ## Claude na camada 7
 
-Quando a pergunta fica entre os limiares (parecida com a base, mas sem resposta aprovada exata), a camada 7 envia ao Claude o perfil resumido (sem CPF nem data de nascimento), até 4 trechos da base liberados para o perfil, as últimas 4 trocas e a pergunta. O Claude responde só com base nesses trechos e devolve uma confiança; abaixo de 0.5, a pergunta segue para a camada 8 (sem certeza).
-
-### Criar a chave
-
-1. No [Console da Anthropic](https://platform.claude.com), crie um workspace próprio para este projeto (Settings > Workspaces), para separar o gasto e poder revogar a chave sem afetar outros usos.
-2. Dentro desse workspace, crie uma chave em API Keys.
-3. Defina o limite de gasto do workspace em Settings > Workspaces > (o workspace) > Limits. Quando o limite é atingido, a API passa a recusar as chamadas e a camada 7 cai automaticamente para o roteirizado.
+Quando a pergunta é parecida com a base, mas não tem resposta aprovada exata, a camada 7 envia ao Claude o perfil resumido (sem CPF nem nascimento), até 4 trechos liberados para o perfil, as últimas 4 trocas (sem as mensagens de identificação) e a pergunta. O Claude responde só com base nesses trechos e devolve uma confiança.
 
 ### Ligar e desligar
 
-- **Ligar:** coloque a chave em `ANTHROPIC_API_KEY` no `.env` e reinicie a API. `GET /api/health` passa a mostrar `"llm": "claude"`, o modelo, o gasto do dia e o orçamento.
-- **Desligar:** deixe `ANTHROPIC_API_KEY` vazia e reinicie. Tudo volta a funcionar como na Fase 3.
+1. No [Console da Anthropic](https://platform.claude.com), crie um workspace próprio para este projeto, para separar o gasto e poder revogar a chave sem afetar outros usos.
+2. Dentro desse workspace, crie uma chave de API.
+3. **Ligar:** coloque a chave em `ANTHROPIC_API_KEY` no `.env` e reinicie a API. O resumo ao subir e o `GET /api/health` passam a mostrar `"llm": "claude"`.
+4. **Desligar:** deixe `ANTHROPIC_API_KEY` vazia e reinicie. A camada 7 volta a ser roteirizada.
 
 A chave nunca aparece em log, resposta ou erro, e o `.env` está no `.gitignore`.
 
-### Custo e proteções
+### Limites de custo
 
-- Custo esperado: cerca de **US$ 0,0006 por resposta** com o Claude Haiku 5.5. O custo real de cada chamada vem em `custo.llmUsd`, calculado com o `usage` da resposta e os preços do `.env` (conferidos em 21/10/2026).
-- `LLM_ORCAMENTO_DIARIO_USD` (padrão US$ 0,50): o gasto do dia fica em memória e zera à meia-noite de Brasília. Ao atingir o valor, a camada 7 usa o roteirizado até o dia seguinte.
-- `LLM_TIMEOUT_MS` e `LLM_LIMITE_POR_MINUTO`: se o Claude demorar, falhar ou o limite for atingido, a resposta sai pelo roteirizado com `llm.modo = "fallback"`.
-- O prompt de sistema (`src/esteira/prompt-sistema.ts`) é marcado para cache de prompt.
+- **No console:** defina um limite de gasto mensal para o workspace. Quando ele é atingido, a API da Anthropic recusa as chamadas, e a camada 7 cai sozinha para o roteirizado (`llm.modo = "fallback"`).
+- **Orçamento diário:** `LLM_ORCAMENTO_DIARIO_USD` (padrão US$ 0,50). O back-end soma o custo real de cada chamada e, ao atingir o valor, usa o roteirizado até a meia-noite de Brasília (`llm.modo = "orcamento-esgotado"`).
+- **Proteções extras:** timeout (`LLM_TIMEOUT_MS`) e limite por minuto (`LLM_LIMITE_POR_MINUTO`); em ambos, a resposta sai pelo roteirizado.
 
-### Teste manual
+**Custo esperado:** cerca de **US$ 0,0006 por resposta** gerada com o Claude Haiku 5.5. Com o orçamento padrão, são cerca de 800 respostas por dia. Respostas das camadas 1 a 6 e 8 não usam o Claude e não custam nada.
 
-Com a chave configurada, `npm run teste:claude` faz 5 perguntas reais do Bruno e da Carla e mostra a resposta, a camada, a confiança, os tokens e o custo de cada uma, além do total. Esse script gasta dinheiro de verdade e não faz parte do `npm test`.
+## Como trocar o conteúdo
 
-## Testes
+Todos os arquivos são validados ao subir; se algo estiver fora do formato, a API não sobe e indica o arquivo e o campo com problema. Depois de editar, reinicie a API.
 
-```bash
-npm test
-```
+- **`src/data/base.json`:** perguntas e respostas aprovadas. Cada item tem `id` único, `tema` (igual ao nome em `temas.json`), `perguntaPrincipal`, `variacoes` (como o colaborador escreveria no WhatsApp; ajudam muito a busca), `respostaAprovada`, `publico` (contratos, níveis, áreas e unidades que podem receber o item; campo ausente vale para todos), `sensivel` (`true` faz transbordo em vez de responder), `responsavelRevisao`, `revisadoEm` e `observacao` opcional.
+- **`src/data/perfis.json`:** perfis de demonstração. Mantenha sempre `"ficticio": true` e nunca use dados reais.
+- **`src/data/temas.json`:** ordem e situação dos temas (`piloto`, `a-preencher` ou `aguarda-definicoes`).
+- **`src/esteira/mensagens.ts`:** todos os textos fixos do bot. Quando o RH enviar o documento de tom de voz, a troca é feita só neste arquivo.
+
+## Limitações conhecidas
+
+- **Similaridade lexical:** a busca usa TF-IDF com cosseno, que compara palavras. Sinônimos e paráfrases sem palavras em comum não são reconhecidos; em produção, isso seria feito com embeddings semânticos. Por isso, boas `variacoes` na base fazem diferença.
+- **Sessões em memória:** sessões, alertas, lacunas e o gasto do dia somem ao reiniciar a API. As sessões também expiram após 2 horas sem uso.
+- **Identificação simulada:** a confirmação compara com os dados fictícios de `perfis.json`. Não há consulta ao cadastro real nem verificação do número de telefone.
+- **Atendimento humano simulado:** o transbordo só muda o estado da sessão; nenhuma pessoa recebe a mensagem.
+- **Um único processo:** os limites por minuto e o orçamento diário valem por processo.

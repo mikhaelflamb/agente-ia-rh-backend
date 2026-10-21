@@ -12,8 +12,6 @@ export interface Contexto {
   mensagem: string;
   /** Mensagem normalizada (minúsculas, sem acentos e sem pontuação) */
   texto: string;
-  /** Só os itens que o perfil pode receber */
-  itens: ItemBase[];
   gerador: GeradorResposta;
   /** Itens ordenados por similaridade com a mensagem (calculado uma vez, quando pedido) */
   ranking: () => ItemRelevante[];

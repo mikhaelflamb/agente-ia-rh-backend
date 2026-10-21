@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { ErroHttp, validar } from '../erros.js';
 import { PerfilNaoEncontrado, processarMensagem } from '../esteira/pipeline.js';
 import { listarAlertas, listarLacunas } from '../esteira/registros.js';
 import { apagarSessao } from '../esteira/sessoes.js';
@@ -12,25 +13,42 @@ const entradaChat = z.object({
 
 const entradaReiniciar = z.object({ sessaoId: z.string().min(1) });
 
+/** Caracteres da mensagem do colaborador que podem ir para o log */
+const TRECHO_NO_LOG = 40;
+
 // Rotas do simulador de chat (esteira de camadas)
 export const chatRoutes: FastifyPluginAsync = async (app) => {
-  app.post('/chat', async (request, reply) => {
-    const entrada = entradaChat.safeParse(request.body);
-    if (!entrada.success) {
-      return reply.code(400).send({ erro: 'Dados inválidos.', detalhes: z.flattenError(entrada.error).fieldErrors });
-    }
+  app.post('/chat', async (request) => {
+    const entrada = validar(entradaChat, request.body);
+    const inicio = performance.now();
     try {
-      return await processarMensagem(entrada.data);
+      const saida = await processarMensagem(entrada);
+      const { llm } = saida;
+      request.log.info(
+        {
+          perfilId: entrada.perfilId,
+          trecho: entrada.mensagem.slice(0, TRECHO_NO_LOG),
+          camada: saida.camada,
+          modoLlm: llm.modo,
+          tokensEntrada: llm.tokensEntrada,
+          tokensSaida: llm.tokensSaida,
+          tokensCacheLeitura: llm.tokensCacheLeitura,
+          tokensCacheEscrita: llm.tokensCacheEscrita,
+          custoUsd: saida.custo.llmUsd,
+          duracaoMs: Math.round(performance.now() - inicio),
+        },
+        'mensagem do chat',
+      );
+      return saida;
     } catch (erro) {
-      if (erro instanceof PerfilNaoEncontrado) return reply.code(404).send({ erro: erro.message });
+      if (erro instanceof PerfilNaoEncontrado) throw new ErroHttp(404, erro.message);
       throw erro;
     }
   });
 
-  app.post('/chat/reiniciar', async (request, reply) => {
-    const entrada = entradaReiniciar.safeParse(request.body);
-    if (!entrada.success) return reply.code(400).send({ erro: 'Informe o sessaoId.' });
-    return { apagada: apagarSessao(entrada.data.sessaoId) };
+  app.post('/chat/reiniciar', async (request) => {
+    const { sessaoId } = validar(entradaReiniciar, request.body);
+    return { apagada: apagarSessao(sessaoId) };
   });
 
   app.get('/alertas', async () => listarAlertas());
