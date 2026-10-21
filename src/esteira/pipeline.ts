@@ -11,7 +11,7 @@ import { camada6Aprovadas } from './camadas/camada6-aprovadas.js';
 import { camada7Gerada } from './camadas/camada7-gerada.js';
 import { camada8SemCerteza } from './camadas/camada8-sem-certeza.js';
 import type { Camada, Contexto, Resultado } from './contexto.js';
-import { GeradorRoteirizado, type GeradorResposta } from './gerador.js';
+import { criarGerador, type GeradorResposta, type InfoLlm } from './gerador.js';
 import { normalizarTexto } from './normalizar.js';
 import { obterOuCriarSessao, registrarTroca, type EstadoSessao, type Sessao } from './sessoes.js';
 
@@ -42,14 +42,15 @@ export interface SaidaChat {
   itensUsados?: { id: string; tema: string; perguntaPrincipal: string }[];
   transbordo: boolean;
   custo: { mensagensBot: number; llmUsd: number };
+  llm: InfoLlm;
 }
 
 export class PerfilNaoEncontrado extends Error {}
 
 const JANELA_MS = 60 * 1000;
 
-// O gerador fica num só lugar: na Fase 4 basta trocar esta instância
-let gerador: GeradorResposta = new GeradorRoteirizado();
+// Claude quando houver ANTHROPIC_API_KEY; senão, o roteirizado
+let gerador: GeradorResposta = criarGerador();
 export function definirGerador(novo: GeradorResposta) {
   gerador = novo;
 }
@@ -58,6 +59,8 @@ interface Rodada {
   resultado: Resultado;
   camada: number;
   trilha: PassoTrilha[];
+  llm?: InfoLlm;
+  custoLlmUsd: number;
 }
 
 async function rodarCamadas(perfil: Perfil, sessao: Sessao, mensagem: string): Promise<Rodada> {
@@ -71,6 +74,7 @@ async function rodarCamadas(perfil: Perfil, sessao: Sessao, mensagem: string): P
     itens: itensPerfil,
     gerador,
     ranking: () => (ranking ??= ranquear(mensagem, itensPerfil)),
+    custoLlmUsd: 0,
   };
 
   const trilha: PassoTrilha[] = [];
@@ -88,7 +92,7 @@ async function rodarCamadas(perfil: Perfil, sessao: Sessao, mensagem: string): P
   }
 
   if (!resolvida) throw new Error('Nenhuma camada resolveu a mensagem');
-  return { ...resolvida, trilha };
+  return { ...resolvida, trilha, llm: contexto.llm, custoLlmUsd: contexto.custoLlmUsd };
 }
 
 /** Passa a mensagem pela esteira de 8 camadas e devolve a resposta do bot */
@@ -106,12 +110,16 @@ export async function processarMensagem(entrada: {
 
   let rodada = await rodarCamadas(perfil, sessao, entrada.mensagem);
   let respostas = rodada.resultado.respostas;
+  let llm = rodada.llm;
+  let custoLlmUsd = rodada.custoLlmUsd;
 
   // Dúvida guardada antes da identificação: responde logo depois da confirmação
   const pendente = rodada.resultado.reprocessar;
   if (pendente) {
     rodada = await rodarCamadas(perfil, sessao, pendente);
     respostas = [...respostas, ...rodada.resultado.respostas];
+    llm = rodada.llm ?? llm;
+    custoLlmUsd += rodada.custoLlmUsd;
   }
 
   registrarTroca(sessao, { pergunta: entrada.mensagem, respostas });
@@ -130,6 +138,8 @@ export async function processarMensagem(entrada: {
       perguntaPrincipal,
     })),
     transbordo: resultado.transbordo ?? false,
-    custo: { mensagensBot: respostas.length, llmUsd: 0 },
+    custo: { mensagensBot: respostas.length, llmUsd: custoLlmUsd },
+    // Sem chamada ao gerador nesta mensagem, informa só o modo configurado
+    llm: llm ?? { modo: gerador.modo },
   };
 }
