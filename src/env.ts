@@ -21,6 +21,9 @@ const envSchema = z.object({
     z.string().optional(),
   ),
   ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-4-5'),
+  // Limiares de similaridade da esteira (camadas 6 e 7)
+  LIMIAR_APROVADA: z.coerce.number().min(0).max(1).default(0.55),
+  LIMIAR_GERADA: z.coerce.number().min(0).max(1).default(0.25),
   NODE_ENV: z.string().default('development'),
 });
 

@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import { env } from './env.js';
 import { healthRoutes } from './routes/health.js';
 import { baseRoutes } from './routes/base.js';
+import { chatRoutes } from './routes/chat.js';
 
 interface OpcoesApp {
   /** false desliga os logs (usado nos testes) */
@@ -33,6 +34,7 @@ export async function buildApp(opcoes: OpcoesApp = {}) {
   // Todas as rotas ficam sob o prefixo /api
   await app.register(healthRoutes, { prefix: '/api' });
   await app.register(baseRoutes, { prefix: '/api' });
+  await app.register(chatRoutes, { prefix: '/api' });
 
   return app;
 }
