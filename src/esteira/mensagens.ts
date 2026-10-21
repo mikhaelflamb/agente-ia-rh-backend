@@ -1,4 +1,4 @@
-// TODOS os textos fixos do bot ficam aqui. O tom é provisório: quando o RH enviar o documento
+// Todos os textos fixos do bot ficam aqui. O tom é provisório: quando o RH enviar o documento
 // de tom de voz, a troca é feita só neste arquivo.
 
 export const HORARIO_ATENDIMENTO = 'de segunda a sexta, das 8h às 18h';
@@ -13,14 +13,14 @@ export const mensagens = {
 
   // Camada 2
   naoCadastrado:
-    'Olá! Este é um canal exclusivo para colaboradores, e não encontrei o seu número no nosso cadastro. Se você é colaborador, procure o Departamento Pessoal para atualizar o seu telefone.',
+    'Olá! Este é um canal exclusivo para colaboradores. Não encontrei o seu número no nosso cadastro. Se você é colaborador, procure o Departamento Pessoal para atualizar o seu telefone.',
   pedirConfirmacao: (nome: string) =>
-    `Olá, ${nome}! Eu sou o assistente de Pessoas. Para sua segurança, preciso confirmar quem é você. Envie a sua data de nascimento e os 3 primeiros dígitos do seu CPF, por exemplo: 12/03/1990, 123.`,
+    `Olá, ${nome}! Eu sou o assistente de Pessoas. Para sua segurança, preciso confirmar quem é você. Envie a sua data de nascimento e os 3 primeiros dígitos do seu CPF, por exemplo: 25/12/1980, 456.`,
   confirmacaoErrada: (restantes: number) =>
-    `Não consegui confirmar os seus dados. Confira e envie de novo a data de nascimento e os 3 primeiros dígitos do CPF, por exemplo: 12/03/1990, 123. Você ainda tem ${restantes} ${restantes === 1 ? 'tentativa' : 'tentativas'}.`,
+    `Não consegui confirmar os seus dados. Confira e envie de novo a data de nascimento e os 3 primeiros dígitos do CPF, por exemplo: 25/12/1980, 456. Você ainda tem ${restantes} ${restantes === 1 ? 'tentativa' : 'tentativas'}.`,
   confirmado: (nome: string) => `Obrigado, ${nome}! Dados confirmados. Como posso ajudar?`,
   confirmadoComDuvida: (nome: string) =>
-    `Obrigado, ${nome}! Dados confirmados. Agora vou responder a sua dúvida.`,
+    `Obrigado, ${nome}! Dados confirmados. Agora, vou responder a sua dúvida.`,
   bloqueado:
     'Por segurança, o atendimento por este canal foi bloqueado depois de 3 tentativas sem sucesso. Procure o Departamento Pessoal para liberar o acesso.',
 

@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { env } from './env.js';
+import { registrarTratamentoDeErros } from './erros.js';
 import { healthRoutes } from './routes/health.js';
 import { baseRoutes } from './routes/base.js';
 import { chatRoutes } from './routes/chat.js';
@@ -15,6 +16,8 @@ export async function buildApp(opcoes: OpcoesApp = {}) {
   const emProducao = env.NODE_ENV === 'production';
 
   const app = Fastify({
+    // Corpo das requisições limitado a 10 KB
+    bodyLimit: 10 * 1024,
     // Em desenvolvimento usa pino-pretty para logs legíveis
     logger:
       opcoes.logger === false
@@ -29,6 +32,7 @@ export async function buildApp(opcoes: OpcoesApp = {}) {
             },
   });
 
+  registrarTratamentoDeErros(app);
   await app.register(cors, { origin: env.CORS_ORIGIN });
 
   // Todas as rotas ficam sob o prefixo /api

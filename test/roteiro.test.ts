@@ -90,8 +90,9 @@ describe('camada 2: identificação', () => {
     expect(saida.camada).toBe(2);
     expect(saida.estadoSessao).toBe('bloqueado');
 
-    const alertas = await listar<{ perfilId: string; tipo: string }>('/api/alertas');
+    const alertas = await listar<{ perfilId: string; tipo: string; trecho: string }>('/api/alertas');
     expect(alertas[0]).toMatchObject({ perfilId: 'bruno', tipo: 'identificacao' });
+    expect(alertas[0].trecho).not.toMatch(/\d/);
 
     const depois = await enviar('bruno', '12/03/1990, 123', sessaoId);
     expect(depois.estadoSessao).toBe('bloqueado');
