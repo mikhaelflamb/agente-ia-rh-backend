@@ -1,0 +1,65 @@
+[
+  {
+    "id": "ana",
+    "nome": "Ana Souza",
+    "primeiroNome": "Ana",
+    "telefone": "+55 62 90000-0001",
+    "cadastrado": true,
+    "cargo": "Assistente de Conservação",
+    "nivel": "assistente",
+    "contrato": "CLT",
+    "area": "Conservação",
+    "unidade": "Shopping",
+    "confirmacao": { "nascimento": "14/02/1992", "digitosCpf": "381" },
+    "ficticio": true
+  },
+  {
+    "id": "bruno",
+    "nome": "Bruno Lima",
+    "primeiroNome": "Bruno",
+    "telefone": "+55 62 90000-0002",
+    "cadastrado": true,
+    "cargo": "Analista de Sistemas",
+    "nivel": "analista",
+    "contrato": "CLT",
+    "area": "Tecnologia",
+    "unidade": "Corporativo",
+    "confirmacao": { "nascimento": "12/03/1990", "digitosCpf": "123" },
+    "ficticio": true
+  },
+  {
+    "id": "carla",
+    "nome": "Carla Mendes",
+    "primeiroNome": "Carla",
+    "telefone": "+55 62 90000-0003",
+    "cadastrado": true,
+    "cargo": "Coordenadora de Engenharia",
+    "nivel": "coordenador",
+    "contrato": "PJ",
+    "area": "Engenharia",
+    "unidade": "Obras",
+    "confirmacao": { "nascimento": "05/09/1985", "digitosCpf": "547" },
+    "ficticio": true
+  },
+  {
+    "id": "diego",
+    "nome": "Diego Rocha",
+    "primeiroNome": "Diego",
+    "telefone": "+55 62 90000-0004",
+    "cadastrado": true,
+    "cargo": "Estagiário de Marketing",
+    "nivel": "estagiario",
+    "contrato": "estagio",
+    "area": "Marketing",
+    "unidade": "Corporativo",
+    "confirmacao": { "nascimento": "30/07/2003", "digitosCpf": "902" },
+    "ficticio": true
+  },
+  {
+    "id": "nao-cadastrado",
+    "nome": "Número não cadastrado",
+    "telefone": "+55 62 90000-0099",
+    "cadastrado": false,
+    "ficticio": true
+  }
+]

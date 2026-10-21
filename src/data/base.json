@@ -1,0 +1,283 @@
+[
+  {
+    "id": "va-operadora",
+    "area": "DP",
+    "tema": "Vale Alimentação / Refeição",
+    "perguntaPrincipal": "Qual é a operadora do vale alimentação e refeição?",
+    "variacoes": [
+      "qual a empresa do vale alimentacao",
+      "o vr é de qual bandeira?",
+      "meu vale é ticket ou alelo?",
+      "qual operadora do va"
+    ],
+    "respostaAprovada": "A operadora do Vale Alimentação e Refeição é a Ticket.",
+    "publico": { "contratos": ["CLT", "PJ"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar com o RH se estagiário fica fora do benefício"
+  },
+  {
+    "id": "va-modalidade",
+    "area": "DP",
+    "tema": "Vale Alimentação / Refeição",
+    "perguntaPrincipal": "Posso usar o vale em supermercado e em restaurante?",
+    "variacoes": [
+      "o cartao serve pra mercado ou só restaurante?",
+      "da pra usar o ticket no supermercado",
+      "posso escolher entre alimentacao e refeicao?",
+      "o que é o cartao super flex"
+    ],
+    "respostaAprovada": "O benefício é pago no Cartão Super Flex, e você escolhe como usar: Alimentação, para compras em supermercados, Refeição, para restaurantes, ou os dois ao mesmo tempo.",
+    "publico": { "contratos": ["CLT", "PJ"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar com o RH se estagiário fica fora do benefício"
+  },
+  {
+    "id": "va-valor",
+    "area": "DP",
+    "tema": "Vale Alimentação / Refeição",
+    "perguntaPrincipal": "Qual é o valor do vale alimentação e refeição?",
+    "variacoes": [
+      "qual o valor do vale?",
+      "quanto cai no ticket",
+      "quanto é o va por mes",
+      "da pra dividir o valor entre alimentacao e refeicao?"
+    ],
+    "respostaAprovada": "O valor integral do benefício é de R$ 1.222,00 por mês, e você pode dividir esse valor entre Alimentação e Refeição como preferir.",
+    "publico": { "contratos": ["CLT", "PJ"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar com o RH se estagiário fica fora do benefício"
+  },
+  {
+    "id": "va-disponibilizacao",
+    "area": "DP",
+    "tema": "Vale Alimentação / Refeição",
+    "perguntaPrincipal": "Quando o vale alimentação é creditado?",
+    "variacoes": [
+      "que dia cai o vale?",
+      "quando o ticket é carregado",
+      "o saldo do va entra quando",
+      "o vale do mes que vem cai quando?"
+    ],
+    "respostaAprovada": "O crédito é feito todo dia 20, e o valor se refere ao mês seguinte.",
+    "publico": { "contratos": ["CLT", "PJ"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar com o RH se estagiário fica fora do benefício"
+  },
+  {
+    "id": "va-desconto-ausencia",
+    "area": "DP",
+    "tema": "Vale Alimentação / Refeição",
+    "perguntaPrincipal": "Falta ou atestado desconta do vale alimentação?",
+    "variacoes": [
+      "se eu faltar perco o vale?",
+      "atestado desconta do ticket",
+      "quanto desconta do va por falta",
+      "levei suspensao, mexe no meu vale?"
+    ],
+    "respostaAprovada": "Sim. Faltas, atestados, suspensões e declarações de comparecimento acima de meia jornada geram desconto de R$ 47,00 por dia no benefício.",
+    "publico": { "contratos": ["CLT", "PJ"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar com o RH se estagiário fica fora do benefício"
+  },
+  {
+    "id": "va-admissao-prazo",
+    "area": "DP",
+    "tema": "Vale Alimentação / Refeição",
+    "perguntaPrincipal": "Fui admitido agora, quando recebo o cartão do vale?",
+    "variacoes": [
+      "acabei de entrar, quando chega meu cartao ticket?",
+      "quanto tempo demora pra sair o cartao do vale",
+      "onde pego o cartao do va",
+      "sou novo, como faco pra ter o vale"
+    ],
+    "respostaAprovada": "O pedido do cartão é feito no dia da sua admissão, e ele fica disponível no DP, já com saldo, em cerca de 7 dias.",
+    "publico": { "contratos": ["CLT", "PJ"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar com o RH se estagiário fica fora do benefício"
+  },
+  {
+    "id": "va-admissao-valor",
+    "area": "DP",
+    "tema": "Vale Alimentação / Refeição",
+    "perguntaPrincipal": "Quem é admitido no meio do mês recebe o vale integral?",
+    "variacoes": [
+      "entrei dia 20, vou receber o vale cheio?",
+      "no primeiro mes o vale vem proporcional?",
+      "fui admitido depois do dia 15, como fica o ticket",
+      "recebo o va inteiro no mes que entrei?"
+    ],
+    "respostaAprovada": "No mês da admissão o valor é proporcional aos dias trabalhados. Se você entrou depois da compra mensal, que acontece por volta do dia 15, recebe o proporcional junto com o valor integral do mês seguinte.",
+    "publico": { "contratos": ["CLT", "PJ"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar com o RH se estagiário fica fora do benefício"
+  },
+  {
+    "id": "va-segunda-via",
+    "area": "DP",
+    "tema": "Vale Alimentação / Refeição",
+    "perguntaPrincipal": "Como peço a segunda via do cartão do vale?",
+    "variacoes": [
+      "perdi meu cartao ticket, e agora?",
+      "roubaram meu cartao do vale",
+      "como tiro 2 via do va",
+      "quanto custa a segunda via do ticket"
+    ],
+    "respostaAprovada": "A segunda via é pedida por você mesmo, pelo app Ticket, pelo Portal do Usuário, pela Central (4004-2233 ou 0800-880-0404) ou pelo WhatsApp EVA no (51) 4002-4900. O custo médio é de R$ 8,00.",
+    "publico": { "contratos": ["CLT", "PJ"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar com o RH se estagiário fica fora do benefício"
+  },
+  {
+    "id": "va-ferias",
+    "area": "DP",
+    "tema": "Vale Alimentação / Refeição",
+    "perguntaPrincipal": "Recebo o vale alimentação durante as férias?",
+    "variacoes": [
+      "de ferias o vale cai normal?",
+      "perco o ticket nas ferias",
+      "vou sair de ferias, recebo o va?"
+    ],
+    "respostaAprovada": "Sim. Pela Convenção Coletiva, o benefício continua sendo pago durante as suas férias.",
+    "publico": { "contratos": ["CLT", "PJ"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar com o RH se estagiário fica fora do benefício"
+  },
+  {
+    "id": "va-contracheque",
+    "area": "DP",
+    "tema": "Vale Alimentação / Refeição",
+    "perguntaPrincipal": "O vale alimentação é descontado no contracheque?",
+    "variacoes": [
+      "tem desconto do vale no salario?",
+      "o ticket desconta no holerite",
+      "pago alguma coisa pelo va no contracheque?"
+    ],
+    "respostaAprovada": "Não. Não há nenhum desconto no contracheque referente a esse benefício.",
+    "publico": { "contratos": ["CLT", "PJ"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar com o RH se estagiário fica fora do benefício"
+  },
+  {
+    "id": "va-desbloqueio",
+    "area": "DP",
+    "tema": "Vale Alimentação / Refeição",
+    "perguntaPrincipal": "Como desbloqueio o cartão e cadastro a senha do vale?",
+    "variacoes": [
+      "como ativo meu cartao ticket",
+      "esqueci a senha do vale",
+      "meu cartao do va ta bloqueado",
+      "onde troco a senha do ticket"
+    ],
+    "respostaAprovada": "O desbloqueio e o cadastro da senha são feitos pelo app Ticket, pelo Portal do Usuário ou pelo telefone 4004-2233.",
+    "publico": { "contratos": ["CLT", "PJ"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar com o RH se estagiário fica fora do benefício"
+  },
+  {
+    "id": "ps-esgo",
+    "area": "DP",
+    "tema": "Plano de Saúde",
+    "perguntaPrincipal": "Qual é o meu plano de saúde?",
+    "variacoes": [
+      "qual meu plano de saude?",
+      "quanto custa o plano de saude",
+      "meu convenio medico é enfermaria?",
+      "quanto desconta o plano do salario"
+    ],
+    "respostaAprovada": "O seu plano é o ESGO Regional GO Enfermaria, da Bradesco Seguros. A mensalidade é de R$ 384,71, e o desconto em folha vai de 8% a 25%, conforme a faixa salarial.",
+    "publico": { "niveis": ["auxiliar", "assistente", "encarregado", "lider"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21"
+  },
+  {
+    "id": "ps-cen1",
+    "area": "DP",
+    "tema": "Plano de Saúde",
+    "perguntaPrincipal": "Qual é o meu plano de saúde?",
+    "variacoes": [
+      "qual meu plano de saude?",
+      "quanto custa o plano de saude",
+      "meu plano é nacional?",
+      "quanto desconta o plano do salario"
+    ],
+    "respostaAprovada": "O seu plano é o CEN1 Nacional Enfermaria, da Bradesco Seguros. A mensalidade é de R$ 430,68, e o desconto em folha vai de 8% a 25%, conforme a faixa salarial.",
+    "publico": { "niveis": ["analista", "coordenador"], "contratos": ["CLT"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21"
+  },
+  {
+    "id": "ps-nqc3",
+    "area": "DP",
+    "tema": "Plano de Saúde",
+    "perguntaPrincipal": "Qual é o meu plano de saúde?",
+    "variacoes": [
+      "qual meu plano de saude?",
+      "quanto custa o plano de saude",
+      "meu plano é apartamento?",
+      "quanto desconta o plano do salario"
+    ],
+    "respostaAprovada": "O seu plano é o NQC3 Nacional Apartamento, da Bradesco Seguros. A mensalidade é de R$ 490,93, com desconto de 25%.",
+    "publico": { "niveis": ["gerente", "coordenador"], "contratos": ["PJ"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21"
+  },
+  {
+    "id": "ps-sem-plano",
+    "area": "DP",
+    "tema": "Plano de Saúde",
+    "perguntaPrincipal": "Estagiário tem plano de saúde?",
+    "variacoes": [
+      "qual meu plano de saude?",
+      "sou estagiario, tenho convenio?",
+      "jovem aprendiz tem plano medico",
+      "por que nao tenho plano de saude"
+    ],
+    "respostaAprovada": "Estagiários e menores aprendizes não têm plano de saúde pela empresa.",
+    "publico": { "contratos": ["estagio"] },
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21"
+  },
+  {
+    "id": "ps-operadora",
+    "area": "DP",
+    "tema": "Plano de Saúde",
+    "perguntaPrincipal": "Qual é a operadora do plano de saúde?",
+    "variacoes": [
+      "o convenio é de qual empresa?",
+      "qual a operadora do plano",
+      "o plano é bradesco?",
+      "qual seguradora do plano medico"
+    ],
+    "respostaAprovada": "A operadora do plano de saúde é a Bradesco Seguros.",
+    "publico": {},
+    "sensivel": false,
+    "responsavelRevisao": "RH, Departamento Pessoal",
+    "revisadoEm": "2026-10-21"
+  }
+]
