@@ -1,0 +1,31 @@
+import type { ItemBase, Perfil } from '../dominio/tipos.js';
+import type { ItemRelevante } from './busca.js';
+import type { GeradorResposta } from './gerador.js';
+import type { Sessao } from './sessoes.js';
+
+// Tipos compartilhados por todas as camadas da esteira
+
+export interface Contexto {
+  perfil: Perfil;
+  sessao: Sessao;
+  /** Mensagem como o colaborador escreveu */
+  mensagem: string;
+  /** Mensagem normalizada (minúsculas, sem acentos e sem pontuação) */
+  texto: string;
+  /** Só os itens que o perfil pode receber */
+  itens: ItemBase[];
+  gerador: GeradorResposta;
+  /** Itens ordenados por similaridade com a mensagem (calculado uma vez, quando pedido) */
+  ranking: () => ItemRelevante[];
+}
+
+export interface Resultado {
+  respostas: string[];
+  transbordo?: boolean;
+  confianca?: number;
+  itensUsados?: ItemBase[];
+  /** Pergunta a ser passada de novo pela esteira logo após esta resposta */
+  reprocessar?: string;
+}
+
+export type Camada = (contexto: Contexto) => Promise<Resultado | null>;

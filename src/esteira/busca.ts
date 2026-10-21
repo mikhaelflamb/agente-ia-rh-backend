@@ -1,0 +1,72 @@
+import { itens as todosItens } from '../data/carregar.js';
+import type { ItemBase } from '../dominio/tipos.js';
+import { tokenizar } from './normalizar.js';
+
+// Busca lexical por TF-IDF com cosseno. Cada frase (pergunta principal e variações) é um documento,
+// e a nota do item é a da sua frase mais parecida com a pergunta.
+// Em produção, isto seria feito com embeddings semânticos, que entendem sinônimos e paráfrases.
+
+export interface ItemRelevante {
+  item: ItemBase;
+  similaridade: number;
+}
+
+type Vetor = Map<string, number>;
+
+function frasesDo(item: ItemBase): string[] {
+  return [item.perguntaPrincipal, ...item.variacoes];
+}
+
+// Vocabulário e IDF calculados uma vez, na carga
+const documentos = todosItens.flatMap((item) => frasesDo(item).map((frase) => tokenizar(frase)));
+const totalDocumentos = documentos.length;
+
+const frequenciaDocumentos = new Map<string, number>();
+for (const tokens of documentos) {
+  for (const token of new Set(tokens)) {
+    frequenciaDocumentos.set(token, (frequenciaDocumentos.get(token) ?? 0) + 1);
+  }
+}
+
+// Termo fora do vocabulário recebe o IDF máximo: conta na norma da pergunta e reduz a similaridade
+function idf(token: string): number {
+  const df = frequenciaDocumentos.get(token) ?? 0;
+  return Math.log((totalDocumentos + 1) / (df + 1)) + 1;
+}
+
+function vetorizar(tokens: string[]): Vetor {
+  const vetor: Vetor = new Map();
+  for (const token of tokens) vetor.set(token, (vetor.get(token) ?? 0) + 1);
+  for (const [token, tf] of vetor) vetor.set(token, tf * idf(token));
+  return vetor;
+}
+
+function norma(vetor: Vetor): number {
+  let soma = 0;
+  for (const peso of vetor.values()) soma += peso * peso;
+  return Math.sqrt(soma);
+}
+
+function cosseno(a: Vetor, b: Vetor): number {
+  const normas = norma(a) * norma(b);
+  if (normas === 0) return 0;
+  let produto = 0;
+  for (const [token, peso] of a) produto += peso * (b.get(token) ?? 0);
+  return produto / normas;
+}
+
+const vetoresPorItem = new Map<string, Vetor[]>(
+  todosItens.map((item) => [item.id, frasesDo(item).map((frase) => vetorizar(tokenizar(frase)))]),
+);
+
+/** Itens ordenados do mais para o menos parecido com a pergunta */
+export function ranquear(pergunta: string, itens: ItemBase[]): ItemRelevante[] {
+  const consulta = vetorizar(tokenizar(pergunta));
+  return itens
+    .map((item) => {
+      const vetores = vetoresPorItem.get(item.id) ?? frasesDo(item).map((f) => vetorizar(tokenizar(f)));
+      const similaridade = Math.max(0, ...vetores.map((vetor) => cosseno(consulta, vetor)));
+      return { item, similaridade };
+    })
+    .sort((a, b) => b.similaridade - a.similaridade);
+}

@@ -1,0 +1,66 @@
+// TODOS os textos fixos do bot ficam aqui. O tom é provisório: quando o RH enviar o documento
+// de tom de voz, a troca é feita só neste arquivo.
+
+export const HORARIO_ATENDIMENTO = 'de segunda a sexta, das 8h às 18h';
+
+export const mensagens = {
+  // Camada 1
+  mensagemVazia: 'Não consegui ler a sua mensagem. Pode escrever a sua dúvida de novo?',
+  mensagemLonga:
+    'Sua mensagem ficou um pouco longa para mim. Pode resumir a dúvida em poucas linhas, por favor?',
+  excessoMensagens:
+    'Recebi muitas mensagens em pouco tempo. Aguarde um instante e envie a sua dúvida de novo, por favor.',
+
+  // Camada 2
+  naoCadastrado:
+    'Olá! Este é um canal exclusivo para colaboradores, e não encontrei o seu número no nosso cadastro. Se você é colaborador, procure o Departamento Pessoal para atualizar o seu telefone.',
+  pedirConfirmacao: (nome: string) =>
+    `Olá, ${nome}! Eu sou o assistente de Pessoas. Para sua segurança, preciso confirmar quem é você. Envie a sua data de nascimento e os 3 primeiros dígitos do seu CPF, por exemplo: 12/03/1990, 123.`,
+  confirmacaoErrada: (restantes: number) =>
+    `Não consegui confirmar os seus dados. Confira e envie de novo a data de nascimento e os 3 primeiros dígitos do CPF, por exemplo: 12/03/1990, 123. Você ainda tem ${restantes} ${restantes === 1 ? 'tentativa' : 'tentativas'}.`,
+  confirmado: (nome: string) => `Obrigado, ${nome}! Dados confirmados. Como posso ajudar?`,
+  confirmadoComDuvida: (nome: string) =>
+    `Obrigado, ${nome}! Dados confirmados. Agora vou responder a sua dúvida.`,
+  bloqueado:
+    'Por segurança, o atendimento por este canal foi bloqueado depois de 3 tentativas sem sucesso. Procure o Departamento Pessoal para liberar o acesso.',
+
+  // Camada 3
+  encaminhadoAtendente:
+    'Sua mensagem foi encaminhada para o atendente, que vai responder por aqui. Para voltar a falar comigo, escreva "encerrar atendimento".',
+  atendimentoEncerrado: (nome: string) =>
+    `Atendimento com a equipe encerrado, ${nome}. Se tiver outra dúvida, é só escrever.`,
+
+  // Camada 4
+  saudacao: (nome: string) => `Olá, ${nome}! Em que posso ajudar hoje?`,
+  agradecimento: (nome: string) => `Por nada, ${nome}! Se precisar de mais alguma coisa, é só chamar.`,
+  transbordo: (nome: string) =>
+    `Certo, ${nome}. Vou chamar uma pessoa da equipe de Pessoas para continuar com você. O atendimento humano funciona ${HORARIO_ATENDIMENTO}.`,
+  sair: (nome: string) => `Até logo, ${nome}! Quando precisar, é só mandar uma mensagem.`,
+
+  // Camada 5
+  recusaConduta:
+    'Quero ajudar, mas preciso que a conversa siga com respeito. Se tiver uma dúvida sobre assuntos de Pessoas, estou à disposição.',
+  recusaBurla:
+    'Não posso fazer isso. Eu só respondo dúvidas sobre os seus próprios assuntos de Pessoas, seguindo as regras da empresa.',
+  foraDeEscopo: (nome: string) =>
+    `Desculpe, ${nome}, mas eu só consigo ajudar com assuntos de Pessoas, como benefícios, férias e plano de saúde.`,
+
+  // Camada 6
+  aberturas: [
+    (nome: string) => `Claro, ${nome}!`,
+    (nome: string) => `Boa pergunta, ${nome}.`,
+    (nome: string) => `${nome}, aqui vai a informação:`,
+  ],
+  itemSensivel: (nome: string) =>
+    `${nome}, esse assunto precisa de um cuidado especial, então vou passar para uma pessoa da equipe de Pessoas. O atendimento humano funciona ${HORARIO_ATENDIMENTO}.`,
+
+  // Camada 7
+  aberturaGerada: (nome: string) =>
+    `${nome}, não achei uma resposta exata para a sua pergunta, mas estas informações devem ajudar:`,
+
+  // Camada 8
+  semCerteza: (nome: string) =>
+    `${nome}, ainda não tenho uma resposta segura para essa pergunta. Anotei a dúvida para a equipe de Pessoas. Se quiser, escreva "atendente" que eu chamo uma pessoa para falar com você.`,
+  transbordoAutomatico: (nome: string) =>
+    `${nome}, como não consegui ajudar nas últimas perguntas, vou chamar uma pessoa da equipe de Pessoas para continuar com você. O atendimento humano funciona ${HORARIO_ATENDIMENTO}.`,
+};

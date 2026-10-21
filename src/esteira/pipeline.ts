@@ -1,0 +1,135 @@
+import { buscarPerfil, itens as todosItens } from '../data/carregar.js';
+import { itensParaPerfil } from '../dominio/filtro.js';
+import type { Perfil } from '../dominio/tipos.js';
+import { ranquear, type ItemRelevante } from './busca.js';
+import { camada1Controle } from './camadas/camada1-controle.js';
+import { camada2Identificacao } from './camadas/camada2-identificacao.js';
+import { camada3Atendente } from './camadas/camada3-atendente.js';
+import { camada4Comandos } from './camadas/camada4-comandos.js';
+import { camada5Seguranca } from './camadas/camada5-seguranca.js';
+import { camada6Aprovadas } from './camadas/camada6-aprovadas.js';
+import { camada7Gerada } from './camadas/camada7-gerada.js';
+import { camada8SemCerteza } from './camadas/camada8-sem-certeza.js';
+import type { Camada, Contexto, Resultado } from './contexto.js';
+import { GeradorRoteirizado, type GeradorResposta } from './gerador.js';
+import { normalizarTexto } from './normalizar.js';
+import { obterOuCriarSessao, registrarTroca, type EstadoSessao, type Sessao } from './sessoes.js';
+
+const CAMADAS: { nome: string; executar: Camada }[] = [
+  { nome: 'Recepção e controle', executar: camada1Controle },
+  { nome: 'Identificação', executar: camada2Identificacao },
+  { nome: 'Atendimento humano ativo', executar: camada3Atendente },
+  { nome: 'Comandos e mensagens padrão', executar: camada4Comandos },
+  { nome: 'Filtro de segurança', executar: camada5Seguranca },
+  { nome: 'Respostas aprovadas', executar: camada6Aprovadas },
+  { nome: 'Resposta gerada', executar: camada7Gerada },
+  { nome: 'Sem certeza', executar: camada8SemCerteza },
+];
+
+export interface PassoTrilha {
+  camada: number;
+  nome: string;
+  resultado: 'passou' | 'resolveu' | 'pulou';
+}
+
+export interface SaidaChat {
+  sessaoId: string;
+  respostas: string[];
+  camada: number;
+  trilha: PassoTrilha[];
+  estadoSessao: EstadoSessao;
+  confianca?: number;
+  itensUsados?: { id: string; tema: string; perguntaPrincipal: string }[];
+  transbordo: boolean;
+  custo: { mensagensBot: number; llmUsd: number };
+}
+
+export class PerfilNaoEncontrado extends Error {}
+
+const JANELA_MS = 60 * 1000;
+
+// O gerador fica num só lugar: na Fase 4 basta trocar esta instância
+let gerador: GeradorResposta = new GeradorRoteirizado();
+export function definirGerador(novo: GeradorResposta) {
+  gerador = novo;
+}
+
+interface Rodada {
+  resultado: Resultado;
+  camada: number;
+  trilha: PassoTrilha[];
+}
+
+async function rodarCamadas(perfil: Perfil, sessao: Sessao, mensagem: string): Promise<Rodada> {
+  let ranking: ItemRelevante[] | undefined;
+  const itensPerfil = itensParaPerfil(perfil, todosItens);
+  const contexto: Contexto = {
+    perfil,
+    sessao,
+    mensagem,
+    texto: normalizarTexto(mensagem),
+    itens: itensPerfil,
+    gerador,
+    ranking: () => (ranking ??= ranquear(mensagem, itensPerfil)),
+  };
+
+  const trilha: PassoTrilha[] = [];
+  let resolvida: { resultado: Resultado; camada: number } | undefined;
+
+  for (const [indice, { nome, executar }] of CAMADAS.entries()) {
+    const camada = indice + 1;
+    if (resolvida) {
+      trilha.push({ camada, nome, resultado: 'pulou' });
+      continue;
+    }
+    const resultado = await executar(contexto);
+    trilha.push({ camada, nome, resultado: resultado ? 'resolveu' : 'passou' });
+    if (resultado) resolvida = { resultado, camada };
+  }
+
+  if (!resolvida) throw new Error('Nenhuma camada resolveu a mensagem');
+  return { ...resolvida, trilha };
+}
+
+/** Passa a mensagem pela esteira de 8 camadas e devolve a resposta do bot */
+export async function processarMensagem(entrada: {
+  perfilId: string;
+  mensagem: string;
+  sessaoId?: string;
+}): Promise<SaidaChat> {
+  const perfil = buscarPerfil(entrada.perfilId);
+  if (!perfil) throw new PerfilNaoEncontrado(`Perfil "${entrada.perfilId}" não encontrado.`);
+
+  const sessao = obterOuCriarSessao(perfil.id, entrada.sessaoId);
+  const agora = Date.now();
+  sessao.mensagensRecentes = [...sessao.mensagensRecentes.filter((t) => agora - t < JANELA_MS), agora];
+
+  let rodada = await rodarCamadas(perfil, sessao, entrada.mensagem);
+  let respostas = rodada.resultado.respostas;
+
+  // Dúvida guardada antes da identificação: responde logo depois da confirmação
+  const pendente = rodada.resultado.reprocessar;
+  if (pendente) {
+    rodada = await rodarCamadas(perfil, sessao, pendente);
+    respostas = [...respostas, ...rodada.resultado.respostas];
+  }
+
+  registrarTroca(sessao, { pergunta: entrada.mensagem, respostas });
+
+  const { resultado } = rodada;
+  return {
+    sessaoId: sessao.id,
+    respostas,
+    camada: rodada.camada,
+    trilha: rodada.trilha,
+    estadoSessao: sessao.estado,
+    confianca: resultado.confianca,
+    itensUsados: resultado.itensUsados?.map(({ id, tema, perguntaPrincipal }) => ({
+      id,
+      tema,
+      perguntaPrincipal,
+    })),
+    transbordo: resultado.transbordo ?? false,
+    custo: { mensagensBot: respostas.length, llmUsd: 0 },
+  };
+}
