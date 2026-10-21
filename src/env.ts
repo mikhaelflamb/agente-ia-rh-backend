@@ -20,7 +20,18 @@ const envSchema = z.object({
     (valor) => (typeof valor === 'string' && valor.trim() === '' ? undefined : valor),
     z.string().optional(),
   ),
-  ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-4-5'),
+  ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-5-5'),
+  // Limites da chamada ao Claude (camada 7)
+  LLM_MAX_TOKENS: z.coerce.number().int().positive().default(400),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
+  LLM_LIMITE_POR_MINUTO: z.coerce.number().int().positive().default(20),
+  // US$ por milhão de tokens, só para calcular custo (Claude Haiku 5.5, conferidos em 21/10/2026)
+  LLM_PRECO_ENTRADA_USD_MTOK: z.coerce.number().min(0).default(0.1),
+  LLM_PRECO_SAIDA_USD_MTOK: z.coerce.number().min(0).default(0.5),
+  LLM_PRECO_CACHE_LEITURA_USD_MTOK: z.coerce.number().min(0).default(0.01),
+  LLM_PRECO_CACHE_ESCRITA_USD_MTOK: z.coerce.number().min(0).default(0.125),
+  // Gasto máximo por dia com o Claude (fuso America/Sao_Paulo); ao atingir, usa o roteirizado
+  LLM_ORCAMENTO_DIARIO_USD: z.coerce.number().min(0).default(0.5),
   // Limiares de similaridade da esteira (camadas 6 e 7)
   LIMIAR_APROVADA: z.coerce.number().min(0).max(1).default(0.55),
   LIMIAR_GERADA: z.coerce.number().min(0).max(1).default(0.25),

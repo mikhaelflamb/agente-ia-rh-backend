@@ -1,6 +1,6 @@
 import type { ItemBase, Perfil } from '../dominio/tipos.js';
 import type { ItemRelevante } from './busca.js';
-import type { GeradorResposta } from './gerador.js';
+import type { GeradorResposta, InfoLlm } from './gerador.js';
 import type { Sessao } from './sessoes.js';
 
 // Tipos compartilhados por todas as camadas da esteira
@@ -17,6 +17,9 @@ export interface Contexto {
   gerador: GeradorResposta;
   /** Itens ordenados por similaridade com a mensagem (calculado uma vez, quando pedido) */
   ranking: () => ItemRelevante[];
+  /** Preenchido pela camada 7 quando o gerador é chamado */
+  llm?: InfoLlm;
+  custoLlmUsd: number;
 }
 
 export interface Resultado {
