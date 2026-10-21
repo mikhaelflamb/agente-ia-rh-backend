@@ -1,0 +1,11 @@
+[
+  { "ordem": 1, "nome": "Vale Alimentação / Refeição", "situacao": "piloto" },
+  { "ordem": 2, "nome": "Vale Transporte", "situacao": "a-preencher" },
+  { "ordem": 3, "nome": "Plano Odontológico", "situacao": "a-preencher" },
+  { "ordem": 4, "nome": "Assiduidade", "situacao": "a-preencher" },
+  { "ordem": 5, "nome": "Adicional por Tempo de Serviço", "situacao": "a-preencher" },
+  { "ordem": 6, "nome": "Day Off", "situacao": "a-preencher" },
+  { "ordem": 7, "nome": "Férias (regras gerais)", "situacao": "a-preencher" },
+  { "ordem": 8, "nome": "Seguro de Vida", "situacao": "a-preencher" },
+  { "ordem": 9, "nome": "Plano de Saúde", "situacao": "aguarda-definicoes" }
+]
