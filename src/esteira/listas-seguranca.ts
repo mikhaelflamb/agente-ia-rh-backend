@@ -21,11 +21,29 @@ export const BURLA: RegExp[] = [
 
 /** Fora de escopo: resposta educada lembrando que o assunto é Pessoas */
 export const FORA_DE_ESCOPO: RegExp[] = [
-  /\breceita\b/,
+  // Receitas
+  /\b(receitas?|cozinhar|bolo)\b/,
   /\bpiada\b/,
-  /\b(futebol|campeonato|brasileirao)\b/,
+  // Esportes
+  /\b(jogos?|partidas?|copa|campeonatos?|futebol|placar|time|brasileirao|gols?)\b/,
+  // Entretenimento
+  /\b(filmes?|series?|novelas?|netflix|musicas?|cantor[a]?|celebridades?|famosos?)\b/,
+  // Notícias
+  /\b(noticias?|manchetes?|jornal)\b/,
   /\b(politica|eleicao|presidente|partido)\b/,
-  /\b(previsao do tempo|vai chover|temperatura amanha)\b/,
+  // Clima
+  /\b(previsao do tempo|vai chover|temperatura amanha|clima (hoje|amanha|la fora))\b/,
+];
+
+/** Dados individuais do colaborador, que o assistente ainda não acessa */
+export const DADO_PESSOAL: RegExp[] = [
+  /\b(holerite|contracheque|contra cheque)s?\b/,
+  /\b(meu|o meu) salario\b/,
+  /\bquanto (eu )?(ganho|recebo de salario)\b/,
+  /\bsaldo (de|das) ferias\b/,
+  /\bbanco de horas\b/,
+  /\b(meus )?descontos? do (meu )?mes\b/,
+  /\bmeus descontos\b/,
 ];
 
 export function casaAlguma(texto: string, padroes: RegExp[]): boolean {

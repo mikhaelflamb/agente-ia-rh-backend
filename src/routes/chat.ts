@@ -68,11 +68,13 @@ export const chatRoutes: FastifyPluginAsync = async (app) => {
     if (entrada.acao === 'responder') {
       const mensagem = { autor: 'atendente' as const, texto: entrada.mensagem, horario };
       sessao.mensagensAtendente.push(mensagem);
+      sessao.avisoEncaminhamentoDado = true;
       return { sessaoId: sessao.id, estadoSessao: sessao.estado, mensagem };
     }
 
     sessao.estado = 'identificado';
     sessao.semCertezaSeguidas = 0;
+    sessao.avisoEncaminhamentoDado = false;
     return {
       sessaoId: sessao.id,
       estadoSessao: sessao.estado,
