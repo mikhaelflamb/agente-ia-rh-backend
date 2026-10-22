@@ -39,3 +39,17 @@ export function pareceContinuacao(texto: string): boolean {
 export function ehConducao(texto: string): boolean {
   return ehCurta(texto) && CONDUCAO.test(texto);
 }
+
+const escaparRegex = (texto: string) => texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Tira a saudação do começo da resposta ("Oi", "Olá", "Oi, Bruno!", "Olá Bruno,") e põe a primeira letra
+ * do que sobra em maiúscula. Usada na camada 7 quando a conversa já começou.
+ */
+export function removerSaudacaoInicial(texto: string, nome?: string): string {
+  const comNome = nome ? `(?:,?\\s*${escaparRegex(nome)})?` : '';
+  const saudacao = new RegExp(`^\\s*(?:oi+|ol[áa]|e a[íi]|bom dia|boa tarde|boa noite)(?!\\p{L})${comNome}\\s*[!,.]*\\s*`, 'iu');
+  const sem = texto.replace(saudacao, '');
+  if (sem === texto || sem.trim() === '') return texto;
+  return sem.charAt(0).toUpperCase() + sem.slice(1);
+}

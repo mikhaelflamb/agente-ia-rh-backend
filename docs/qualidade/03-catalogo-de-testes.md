@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Base | [02-plano-de-teste.md](02-plano-de-teste.md) (condições CT-01 a CT-110) |
+| Base | [02-plano-de-teste.md](02-plano-de-teste.md) (condições CT-01 a CT-116) |
 | Execução automatizada | `npm test` (todos) ou `npm run test:rotas` (rotas), no back-end |
 | Execução manual | Ambiente da seção 4 do Plano; reiniciar a API antes de cada bloco |
 | Data | 22/10/2026 |
@@ -163,6 +163,18 @@ Convenções:
 | TC-077 | Custo e travas da reescrita | Soma de custos e limites | CT-109 | Alta | 1. Na continuação do TC-075, conferir `custo.llmUsd`. Esperado: custo da resposta + custo da reescrita.<br>2. Reescrever com `max_tokens` 80. Esperado: custo somado ao orçamento do dia.<br>3. Com orçamento esgotado ou erro do modelo. Esperado: reescrita null, sem chamar o modelo no primeiro caso. | Automatizado | `rotas/chat-claude.test.ts` › "só reescreve continuações e soma o custo da reescrita ao da resposta"; `gerador-claude.test.ts` › "reescreve com max_tokens 80, enviando o histórico e somando o custo", "reescrita respeita orçamento e falhas: devolve null" |
 | TC-078 | Qualidade da reescrita | Avaliação com o Claude real | CT-110 | Média | 1. Com chave, rodar `npm run avaliar:busca -- --categoria continuacao --reescrita` três vezes.<br>2. Conferir as perguntas reescritas. Esperado: mantêm datas e números do colaborador, não copiam valores da resposta, sem dados de identificação; registrar a variação do hit@1. | Manual | manual (`docs/avaliacao/reescrita-continuacoes.md`) |
 
+### 1.15 Busca híbrida e ajustes da camada 7
+
+| ID | Resumo | Descrição | CT | Prioridade | Etapas e resultado esperado | Tipo | Referência |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TC-079 | Fusão por RRF com filtro de perfil | Combinação dos rankings | CT-111 | Alta | 1. Com rankings fixos nos dois buscadores, buscar como Bruno. Esperado: score RRF normalizado com k=60, ordem pela soma das posições, os dois buscadores chamados com o perfil.<br>2. Perfil sem itens. Esperado: lista vazia.<br>3. Com o modelo real, 4 paráfrases. Esperado: item certo entre os 3 primeiros. | Automatizado | `hibrido.test.ts` › "combina os rankings por Reciprocal Rank Fusion (k=60), com score normalizado", "perfil sem itens não devolve nada"; `rag/buscador-embeddings.test.ts` › describe "BuscadorHibrido (modelo real)" |
+| TC-080 | Camada 6 só com concordância | Resposta aprovada no híbrido | CT-112 | Alta | 1. TF-IDF 0,8 e o mesmo item entre os 3 primeiros dos embeddings. Esperado: 1º marcado como aprovado.<br>2. O item fora dos 3 primeiros dos embeddings. Esperado: nada aprovado.<br>3. TF-IDF abaixo do limiar. Esperado: nada aprovado.<br>4. Modelo real, "qual o valor do vale?". Esperado: va-valor aprovado. | Automatizado | `hibrido.test.ts` › "camada 6 só quando o TF-IDF passa do limiar e o 1º dele está entre os 3 primeiros dos embeddings"; `rag/buscador-embeddings.test.ts` › "pergunta direta com as duas buscas de acordo vai para a camada 6" |
+| TC-081 | Camadas 7 e 8 no híbrido | O que vai ao Claude e quando não vai | CT-113 | Alta | 1. Quatro itens acima do limiar. Esperado: só os 3 primeiros relevantes.<br>2. Os dois buscadores abaixo dos limiares. Esperado: nada relevante (camada 8 sem Claude).<br>3. Só um deles acima. Esperado: relevante. | Automatizado | `hibrido.test.ts` › "camada 7 recebe só os 3 primeiros da fusão", "%s" |
+| TC-082 | Índice sem a resposta aprovada | Documentos do índice | CT-114 | Média | 1. Gerar os documentos de um item. Esperado: pergunta principal + variações, nenhum com o texto da resposta aprovada.<br>2. Indexar a base. Esperado: total igual à soma de 1 + variações por item. | Automatizado | `buscador.test.ts` › "cada item vira um documento para a pergunta e um por variação, sem a resposta aprovada", "indexa todos os documentos" |
+| TC-083 | Sem saudação na conversa iniciada | Limpeza da resposta da camada 7 | CT-115 | Média | 1. Com o modelo falso respondendo "Oi, Bruno! No mês da admissão…", perguntar depois da identificação. Esperado: "No mês da admissão…".<br>2. Variações ("Olá Bruno,", "Oi!", "Bom dia, Bruno.") e textos sem saudação ("Bruno, …", "Oito dias…"). Esperado: saudação removida só quando existe. | Automatizado | `rotas/chat-claude.test.ts` › "com a conversa iniciada, tira a saudação do começo da resposta do Claude"; `hibrido.test.ts` › describe "removerSaudacaoInicial" |
+| TC-084 | Regra literal da base no prompt | Condições aplicadas ao pé da letra | CT-116 | Média | 1. Conferir o prompt de sistema enviado. Esperado: contém a regra de aplicar as condições literalmente.<br>2. Comportamento com o Claude real: ver TC-041 (caso "entrei no dia 10"). | Automatizado | `rotas/chat-claude.test.ts` › "o prompt manda aplicar as condições da base literalmente" |
+| TC-085 | Avaliação dos três modos | Comparação com o conjunto de 88 perguntas | CT-111, CT-112, CT-113, CT-114 | Média | 1. Rodar `RETRIEVER=hibrido npm run avaliar:busca`.<br>2. Conferir os critérios para virar padrão (hit@3 ≥ 95%, chegada à esteira ≥ 85%, 15/15 sem resposta barradas). Esperado: registrar o resultado em `docs/avaliacao/busca-hibrida.md`. | Manual | manual (`docs/avaliacao/busca-hibrida.md`) |
+
 ## 2. Matriz de rastreabilidade CT × TC
 
 | CT | TC | CT | TC | CT | TC | CT | TC |
@@ -194,7 +206,8 @@ Convenções:
 | CT-25 | TC-018 | CT-50 | TC-038 | CT-75 | TC-054 | CT-100 | TC-066 |
 | CT-101 | TC-069 | CT-102 | TC-070 | CT-103 | TC-071 | CT-104 | TC-072 |
 | CT-105 | TC-073 | CT-106 | TC-074 | CT-107 | TC-075 | CT-108 | TC-076 |
-| CT-109 | TC-077 | CT-110 | TC-078 | | | | |
+| CT-109 | TC-077 | CT-110 | TC-078 | CT-111 | TC-079, TC-085 | CT-112 | TC-080, TC-085 |
+| CT-113 | TC-081, TC-085 | CT-114 | TC-082, TC-085 | CT-115 | TC-083 | CT-116 | TC-084 |
 
 ## 3. Condições sem caso de teste
 
@@ -204,9 +217,9 @@ Nenhuma. As duas condições apontadas na primeira versão (CT-16 sem caso e CT-
 
 | Item | Quantidade |
 | --- | --- |
-| Condições de teste | 110 |
-| Casos de teste | 78 |
-| Automatizados | 59 |
-| Manuais | 19 |
-| Prioridade Alta | 48 |
+| Condições de teste | 116 |
+| Casos de teste | 85 |
+| Automatizados | 65 |
+| Manuais | 20 |
+| Prioridade Alta | 51 |
 | Condições sem caso | 0 |

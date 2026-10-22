@@ -73,7 +73,7 @@ describe('reescrita', () => {
     ['qual o valor do vale?', 1, false],
     ['entrei dia 10, quanto recebo?', 0.4, false],
   ])('"%s" (melhor score %s) → %s', (mensagem, score, esperado) => {
-    expect(precisaReescrever(texto(mensagem), score, 0.25)).toBe(esperado);
+    expect(precisaReescrever(texto(mensagem), score >= 0.25)).toBe(esperado);
   });
 
   it('sem chave (roteirizado) não reescreve', async () => {

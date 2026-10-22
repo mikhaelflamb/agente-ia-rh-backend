@@ -1,8 +1,9 @@
-import type { ItemRelevante } from '../busca.js';
+import { passaGerada, type ItemRelevante } from '../busca.js';
 import type { Camada, Contexto } from '../contexto.js';
 import {
   ehConducao,
   pareceContinuacao,
+  removerSaudacaoInicial,
   TEMA_CONDUCAO,
   TEMA_DADO_PESSOAL,
   TEMA_FORA_DE_ESCOPO,
@@ -17,7 +18,7 @@ export const CONFIANCA_MINIMA = 0.5;
 async function escolherCandidatos({ ranking, limiares, principal, sessao, texto }: Contexto): Promise<ItemRelevante[]> {
   // Itens sensíveis nunca entram numa resposta gerada
   const candidatos = (await ranking()).filter(
-    ({ item, similaridade }) => !item.sensivel && similaridade >= limiares.gerada,
+    (resultado) => !resultado.item.sensivel && passaGerada(resultado, limiares),
   );
   if (principal) {
     // O item achado pela camada 6 vai na frente, para a resposta ser aplicada ao caso da pessoa
@@ -75,8 +76,10 @@ export const camada7Gerada: Camada = async (contexto) => {
   }
 
   sessao.semCertezaSeguidas = 0;
+  // Conversa já iniciada (ou resposta no balão da confirmação): sem novo "Oi, Bruno!", mesmo que o Claude cumprimente
+  const conversaIniciada = sessao.historico.length > 0 || semNome;
   return {
-    respostas: [gerada.texto],
+    respostas: [conversaIniciada ? removerSaudacaoInicial(gerada.texto, perfil.primeiroNome) : gerada.texto],
     confianca: gerada.confianca,
     itensUsados: gerada.itensUsados,
     tema: gerada.tema,

@@ -9,11 +9,15 @@ import { ranquear } from '../esteira/busca.js';
 import { criarEmbeddings } from './embeddings.js';
 import { criarIndice, type MetadataItem } from './indice.js';
 
-export type NomeBuscador = 'tfidf' | 'embeddings';
+export type NomeBuscador = 'tfidf' | 'embeddings' | 'hibrido';
 
 export interface ResultadoBusca {
   item: ItemBase;
   score: number;
+  /** Só no híbrido: o item pode sair como resposta aprovada (camada 6) */
+  aprovado?: boolean;
+  /** Só no híbrido: o item vai para o Claude (camada 7) */
+  relevante?: boolean;
 }
 
 /** Similaridade mínima de cada uso, na escala do próprio buscador */
@@ -87,20 +91,90 @@ export class BuscadorEmbeddings implements Buscador {
   }
 }
 
+/** Constante do Reciprocal Rank Fusion: amortece a diferença entre o 1º e os seguintes */
+export const RRF_K = 60;
+/** Itens da fusão que vão para o Claude na camada 7 */
+export const ITENS_HIBRIDO = 3;
+/** Para a camada 6, o 1º do TF-IDF precisa estar entre estes primeiros dos embeddings */
+const CONCORDANCIA_EMBEDDINGS = 3;
+
+/**
+ * TF-IDF + embeddings por Reciprocal Rank Fusion. Cada buscador já aplica o filtro de perfil antes de buscar.
+ * - camada 6: só quando o TF-IDF passa do limiar de aprovada e o 1º dele está entre os 3 primeiros dos embeddings;
+ * - camada 7: os 3 primeiros da fusão;
+ * - camada 8 sem Claude: só quando os dois ficam abaixo dos próprios limiares de geração.
+ * O score é o RRF normalizado: 1 para o 1º lugar nos dois rankings.
+ */
+export class BuscadorHibrido implements Buscador {
+  readonly nome = 'hibrido';
+
+  constructor(
+    private readonly tfidf: Buscador,
+    private readonly embeddings: Buscador,
+    // Os limiares de cada lado continuam valendo nas decisões; estes são só para quem lê o score
+    readonly limiares: Limiares = { aprovada: 1, gerada: 0 },
+  ) {}
+
+  async buscar(pergunta: string, perfil: Perfil, k: number): Promise<ResultadoBusca[]> {
+    const [lexical, semantica] = await Promise.all([
+      this.tfidf.buscar(pergunta, perfil, Number.MAX_SAFE_INTEGER),
+      this.embeddings.buscar(pergunta, perfil, Number.MAX_SAFE_INTEGER),
+    ]);
+    if (lexical.length === 0 && semantica.length === 0) return [];
+
+    const fusao = new Map<string, { item: ItemBase; rrf: number }>();
+    for (const ranking of [lexical, semantica]) {
+      ranking.forEach(({ item }, posicao) => {
+        const atual = fusao.get(item.id) ?? { item, rrf: 0 };
+        atual.rrf += 1 / (RRF_K + posicao + 1);
+        fusao.set(item.id, atual);
+      });
+    }
+    const maximo = 2 / (RRF_K + 1);
+    const ordenados = [...fusao.values()].sort((a, b) => b.rrf - a.rrf);
+
+    const [primeiroLexical] = lexical;
+    const concordam =
+      primeiroLexical !== undefined &&
+      primeiroLexical.score >= this.tfidf.limiares.aprovada &&
+      semantica.slice(0, CONCORDANCIA_EMBEDDINGS).some(({ item }) => item.id === primeiroLexical.item.id);
+    // Com as duas buscas de acordo, o 1º do TF-IDF vai na frente para a camada 6
+    if (concordam) {
+      const indice = ordenados.findIndex(({ item }) => item.id === primeiroLexical.item.id);
+      ordenados.unshift(...ordenados.splice(indice, 1));
+    }
+
+    const temTema =
+      (lexical[0]?.score ?? 0) >= this.tfidf.limiares.gerada || (semantica[0]?.score ?? 0) >= this.embeddings.limiares.gerada;
+
+    return ordenados.slice(0, k).map(({ item, rrf }, posicao) => ({
+      item,
+      score: rrf / maximo,
+      aprovado: concordam && posicao === 0,
+      relevante: temTema && posicao < ITENS_HIBRIDO,
+    }));
+  }
+}
+
 export interface Registro {
   info(mensagem: string): void;
 }
 
-/** Cria o buscador configurado em RETRIEVER; com embeddings, indexa a base e registra o tempo */
-export async function criarBuscador(
-  nome: NomeBuscador = env.RETRIEVER,
-  registro: Registro = { info: (mensagem) => console.log(mensagem) },
-): Promise<Buscador> {
-  if (nome === 'tfidf') return new BuscadorTfidf();
+async function criarBuscadorEmbeddings(registro: Registro): Promise<BuscadorEmbeddings> {
   const embeddings = criarEmbeddings();
   const indice = await criarIndice(todosItens, embeddings);
   registro.info(
     `[busca] Índice de embeddings (${env.EMBEDDINGS_MODELO}): ${indice.documentos} documentos de ${todosItens.length} itens em ${indice.duracaoMs} ms`,
   );
   return new BuscadorEmbeddings(indice.store, embeddings);
+}
+
+/** Cria o buscador configurado em RETRIEVER; com embeddings (ou híbrido), indexa a base e registra o tempo */
+export async function criarBuscador(
+  nome: NomeBuscador = env.RETRIEVER,
+  registro: Registro = { info: (mensagem) => console.log(mensagem) },
+): Promise<Buscador> {
+  if (nome === 'tfidf') return new BuscadorTfidf();
+  const embeddings = await criarBuscadorEmbeddings(registro);
+  return nome === 'embeddings' ? embeddings : new BuscadorHibrido(new BuscadorTfidf(), embeddings);
 }

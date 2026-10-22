@@ -233,7 +233,16 @@ Gerais
 - **CT-109** O custo da mensagem soma a reescrita e a resposta; reescrita e resumo passam por orçamento, limite por minuto, timeout e fallback.
 - **CT-110** * A pergunta reescrita mantém os dados do colaborador, não copia detalhes da resposta e não inclui dados de identificação.
 
-### 5.13 Apoio à demonstração (simulador)
+### 5.13 Busca híbrida e ajustes da camada 7
+
+- **CT-111** O buscador híbrido combina os rankings do TF-IDF e dos embeddings por Reciprocal Rank Fusion (k=60), com o filtro de perfil aplicado antes de cada busca.
+- **CT-112** No híbrido, a camada 6 só responde quando o TF-IDF passa do limiar de aprovada e o 1º dele está entre os 3 primeiros dos embeddings.
+- **CT-113** No híbrido, a camada 7 recebe os 3 primeiros da fusão; a camada 8 sem Claude só acontece quando os dois buscadores ficam abaixo dos próprios limiares de geração.
+- **CT-114** O índice dos embeddings tem só a pergunta principal e as variações, sem a resposta aprovada.
+- **CT-115** Com a conversa já iniciada, a resposta da camada 7 não começa com saudação ("Oi", "Olá", "Oi, Bruno!"); respostas sem saudação ficam iguais.
+- **CT-116** O prompt manda aplicar as condições da base literalmente e, quando o caso não se encaixa, dizer o que a base prevê ou que o DP confirma.
+
+### 5.14 Apoio à demonstração (simulador)
 
 - **CT-98** O simulador mostra cada resposta num balão e, com `respostas: []`, mostra só a mensagem do colaborador.
 - **CT-99** Com a API fora do ar, o simulador avisa e volta sozinho em até 15 s depois que ela responde.

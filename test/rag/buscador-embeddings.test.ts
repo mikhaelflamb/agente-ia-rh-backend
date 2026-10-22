@@ -27,3 +27,21 @@ describe('BuscadorEmbeddings (modelo real)', () => {
     expect(resultados.some(({ item }) => item.id.startsWith('va-'))).toBe(false);
   });
 });
+
+describe('BuscadorHibrido (modelo real)', async () => {
+  const hibrido = await criarBuscador('hibrido', { info: () => {} });
+
+  // "meu convênio é qual?" fica de fora: no híbrido, o TF-IDF põe a operadora e outros itens na frente
+  // e o plano do perfil sai dos 3 primeiros (limitação registrada em docs/avaliacao/busca-hibrida.md)
+  const paraHibrido = PARAFRASES.filter(({ esperado }) => esperado !== 'ps-cen1');
+
+  it.each(paraHibrido)('"$pergunta" traz $esperado entre os 3 primeiros', async ({ perfilId, pergunta, esperado }) => {
+    const resultados = await hibrido.buscar(pergunta, buscarPerfil(perfilId) as Perfil, 3);
+    expect(resultados.map(({ item }) => item.id)).toContain(esperado);
+  });
+
+  it('pergunta direta com as duas buscas de acordo vai para a camada 6', async () => {
+    const [primeiro] = await hibrido.buscar('qual o valor do vale?', buscarPerfil('bruno') as Perfil, 3);
+    expect(primeiro).toMatchObject({ item: { id: 'va-valor' }, aprovado: true, relevante: true });
+  });
+});

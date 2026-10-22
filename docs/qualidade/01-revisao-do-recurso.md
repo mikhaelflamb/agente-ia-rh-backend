@@ -45,6 +45,10 @@ Os dados são fictícios: 5 perfis (`ana`, `bruno`, `carla`, `diego` e `nao-cada
 
 Atualizado no commit "RAG: memória da conversa e reescrita da pergunta". A camada 7 usa o LangChain (`ChatAnthropic` com saída estruturada). Cada sessão tem uma memória (`InMemoryChatMessageHistory`) só com trocas de conteúdo das camadas 6 a 8, com janela de 6 trocas e resumo das antigas quando há chave. Em continuações, o Claude reescreve a pergunta para a busca (`perguntaReescrita` na resposta do `/api/chat`); sem chave, a esteira concatena a pergunta anterior. O custo soma resposta, reescrita e resumo. Achado: o modelo atual não aceita `temperature`, então a reescrita varia entre execuções (ver `docs/avaliacao/reescrita-continuacoes.md`).
 
+### 2.3.2 Busca híbrida
+
+Atualizado no commit "RAG: busca híbrida". `RETRIEVER=hibrido` combina TF-IDF e embeddings por Reciprocal Rank Fusion (k=60), com o filtro de perfil antes de cada busca. Camada 6 só com TF-IDF acima do limiar de aprovada e concordância dos embeddings; camada 7 com os 3 primeiros da fusão; camada 8 sem Claude só com os dois abaixo dos limiares. O padrão continua `tfidf`: o híbrido não atendeu os critérios de hit@3 (≥ 95%) e de barrar todas as perguntas sem resposta. A camada 7 também passou a tirar a saudação do começo das respostas na conversa já iniciada.
+
 ### 2.4 Identificação e sessão
 
 - O perfil é escolhido no simulador (equivale ao número de telefone no WhatsApp).
