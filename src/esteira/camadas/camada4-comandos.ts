@@ -1,4 +1,3 @@
-import { passaAprovada } from '../busca.js';
 import type { Camada } from '../contexto.js';
 import { TEMA_DADO_PESSOAL } from '../conversa.js';
 import { casaAlguma, DADO_PESSOAL } from '../listas-seguranca.js';
@@ -69,8 +68,11 @@ export const camada4Comandos: Camada = async ({ perfil, sessao, texto, ranking, 
   if (ehCiente(texto)) return { respostas: [mensagens.ciente] };
   if (ehPedidoParaPerguntar(texto)) return { respostas: [mensagens.convidarDuvida(nome)] };
   // Não vira lacuna nem conta para o transbordo: a resposta é sempre a mesma.
-  // Se a base tem uma resposta aprovada para a pergunta ("o vale é descontado no contracheque?"), ela vence.
-  if (casaAlguma(texto, DADO_PESSOAL) && !passaAprovada((await ranking())[0], limiares)) {
+  // Se a base tem um item forte para a pergunta ("o vale é descontado no contracheque?"), ela vence.
+  // Usa a similaridade, não a regra da camada 6: no híbrido, a camada 6 é mais conservadora e não pode empurrar
+  // perguntas da base ("quanto eu ganho de vale refeição?") para a mensagem de dado pessoal.
+  const melhor = (await ranking())[0];
+  if (casaAlguma(texto, DADO_PESSOAL) && (melhor?.similaridade ?? 0) < limiares.aprovada) {
     return { respostas: [mensagens.dadoPessoal(nome)], tema: TEMA_DADO_PESSOAL };
   }
   return null;

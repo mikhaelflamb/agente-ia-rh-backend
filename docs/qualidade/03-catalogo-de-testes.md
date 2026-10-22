@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Base | [02-plano-de-teste.md](02-plano-de-teste.md) (condições CT-01 a CT-116) |
+| Base | [02-plano-de-teste.md](02-plano-de-teste.md) (condições CT-01 a CT-120) |
 | Execução automatizada | `npm test` (todos) ou `npm run test:rotas` (rotas), no back-end |
 | Execução manual | Ambiente da seção 4 do Plano; reiniciar a API antes de cada bloco |
 | Data | 22/10/2026 |
@@ -168,12 +168,21 @@ Convenções:
 | ID | Resumo | Descrição | CT | Prioridade | Etapas e resultado esperado | Tipo | Referência |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | TC-079 | Fusão por RRF com filtro de perfil | Combinação dos rankings | CT-111 | Alta | 1. Com rankings fixos nos dois buscadores, buscar como Bruno. Esperado: score RRF normalizado com k=60, ordem pela soma das posições, os dois buscadores chamados com o perfil.<br>2. Perfil sem itens. Esperado: lista vazia.<br>3. Com o modelo real, 4 paráfrases. Esperado: item certo entre os 3 primeiros. | Automatizado | `hibrido.test.ts` › "combina os rankings por Reciprocal Rank Fusion (k=60), com score normalizado", "perfil sem itens não devolve nada"; `rag/buscador-embeddings.test.ts` › describe "BuscadorHibrido (modelo real)" |
-| TC-080 | Camada 6 só com concordância | Resposta aprovada no híbrido | CT-112 | Alta | 1. TF-IDF 0,8 e o mesmo item entre os 3 primeiros dos embeddings. Esperado: 1º marcado como aprovado.<br>2. O item fora dos 3 primeiros dos embeddings. Esperado: nada aprovado.<br>3. TF-IDF abaixo do limiar. Esperado: nada aprovado.<br>4. Modelo real, "qual o valor do vale?". Esperado: va-valor aprovado. | Automatizado | `hibrido.test.ts` › "camada 6 só quando o TF-IDF passa do limiar e o 1º dele está entre os 3 primeiros dos embeddings"; `rag/buscador-embeddings.test.ts` › "pergunta direta com as duas buscas de acordo vai para a camada 6" |
+| TC-080 | Camada 6 só com concordância | Resposta aprovada no híbrido | CT-112 | Alta | 1. TF-IDF 0,8 e o mesmo item em 1º nos embeddings. Esperado: 1º marcado como aprovado.<br>2. O item em 2º nos embeddings. Esperado: nada aprovado.<br>3. TF-IDF abaixo do limiar. Esperado: nada aprovado.<br>4. Modelo real, "qual o valor do vale?". Esperado: va-valor aprovado. | Automatizado | `hibrido.test.ts` › "camada 6 só quando o TF-IDF passa do limiar e o 1º dele é também o 1º dos embeddings"; `rag/buscador-embeddings.test.ts` › "pergunta direta com as duas buscas de acordo vai para a camada 6" |
 | TC-081 | Camadas 7 e 8 no híbrido | O que vai ao Claude e quando não vai | CT-113 | Alta | 1. Quatro itens acima do limiar. Esperado: só os 3 primeiros relevantes.<br>2. Os dois buscadores abaixo dos limiares. Esperado: nada relevante (camada 8 sem Claude).<br>3. Só um deles acima. Esperado: relevante. | Automatizado | `hibrido.test.ts` › "camada 7 recebe só os 3 primeiros da fusão", "%s" |
 | TC-082 | Índice sem a resposta aprovada | Documentos do índice | CT-114 | Média | 1. Gerar os documentos de um item. Esperado: pergunta principal + variações, nenhum com o texto da resposta aprovada.<br>2. Indexar a base. Esperado: total igual à soma de 1 + variações por item. | Automatizado | `buscador.test.ts` › "cada item vira um documento para a pergunta e um por variação, sem a resposta aprovada", "indexa todos os documentos" |
 | TC-083 | Sem saudação na conversa iniciada | Limpeza da resposta da camada 7 | CT-115 | Média | 1. Com o modelo falso respondendo "Oi, Bruno! No mês da admissão…", perguntar depois da identificação. Esperado: "No mês da admissão…".<br>2. Variações ("Olá Bruno,", "Oi!", "Bom dia, Bruno.") e textos sem saudação ("Bruno, …", "Oito dias…"). Esperado: saudação removida só quando existe. | Automatizado | `rotas/chat-claude.test.ts` › "com a conversa iniciada, tira a saudação do começo da resposta do Claude"; `hibrido.test.ts` › describe "removerSaudacaoInicial" |
 | TC-084 | Regra literal da base no prompt | Condições aplicadas ao pé da letra | CT-116 | Média | 1. Conferir o prompt de sistema enviado. Esperado: contém a regra de aplicar as condições literalmente.<br>2. Comportamento com o Claude real: ver TC-041 (caso "entrei no dia 10"). | Automatizado | `rotas/chat-claude.test.ts` › "o prompt manda aplicar as condições da base literalmente" |
 | TC-085 | Avaliação dos três modos | Comparação com o conjunto de 88 perguntas | CT-111, CT-112, CT-113, CT-114 | Média | 1. Rodar `RETRIEVER=hibrido npm run avaliar:busca`.<br>2. Conferir os critérios para virar padrão (hit@3 ≥ 95%, chegada à esteira ≥ 85%, 15/15 sem resposta barradas). Esperado: registrar o resultado em `docs/avaliacao/busca-hibrida.md`. | Manual | manual (`docs/avaliacao/busca-hibrida.md`) |
+
+### 1.16 Camada 6 conservadora e avaliação de ponta a ponta
+
+| ID | Resumo | Descrição | CT | Prioridade | Etapas e resultado esperado | Tipo | Referência |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TC-086 | Sem resposta pronta errada | Regras conservadoras da camada 6 | CT-117 | Alta | 1. Identificar Bruno e enviar "e quanto custa a segunda via do ticket?". Esperado: camada 7 (não 6), com va-segunda-via.<br>2. No híbrido, 1º do TF-IDF em 2º nos embeddings. Esperado: nada aprovado.<br>3. Rodar `RETRIEVER=hibrido npm run avaliar:busca`. Esperado: 0 respostas prontas com o item errado. | Automatizado | `rotas/chat.test.ts` › "continuação explícita não recebe resposta pronta, mesmo com score alto"; `hibrido.test.ts` › "camada 6 só quando o TF-IDF passa do limiar e o 1º dele é também o 1º dos embeddings" |
+| TC-087 | Dado pessoal só da própria pessoa | Limites da regra de dado pessoal | CT-118 | Alta | 1. Ana: "quanto eu ganho de vale refeição por mês?". Esperado: não é a camada 4.<br>2. Bruno: "qual o saldo do meu banco de horas?". Esperado: camada 4.<br>3. Carla: "como funciona o banco de horas da empresa?". Esperado: camada 8 e lacuna registrada. | Automatizado | `rotas/chat.test.ts` › "pergunta sobre o benefício com \"quanto eu ganho\" não vira dado pessoal", "banco de horas: o da pessoa é dado pessoal; a política vira lacuna" |
+| TC-088 | Saída cortada pelo max_tokens | Aviso e sem certeza | CT-119 | Média | 1. Modelo falso com `stop_reason` "max_tokens" e saída vazia. Esperado: confiança 0 e aviso com "max_tokens". | Automatizado | `gerador-claude.test.ts` › "saída cortada pelo max_tokens vira sem certeza com aviso próprio" |
+| TC-089 | Avaliação de ponta a ponta | Pipeline completo com o Claude real | CT-120 | Alta | 1. Com chave, rodar `npm run avaliar:ponta-a-ponta`. Esperado: custo estimado na tela e pedido de confirmação; "n" cancela sem chamar o Claude.<br>2. Confirmar. Esperado: 15/15 sem resposta na camada 8, item certo nas com resposta, nenhuma camada 7 em fallback, custo de centavos registrado em `docs/avaliacao/ponta-a-ponta.md`. | Manual | manual (`docs/avaliacao/ponta-a-ponta.md`) |
 
 ## 2. Matriz de rastreabilidade CT × TC
 
@@ -208,6 +217,7 @@ Convenções:
 | CT-105 | TC-073 | CT-106 | TC-074 | CT-107 | TC-075 | CT-108 | TC-076 |
 | CT-109 | TC-077 | CT-110 | TC-078 | CT-111 | TC-079, TC-085 | CT-112 | TC-080, TC-085 |
 | CT-113 | TC-081, TC-085 | CT-114 | TC-082, TC-085 | CT-115 | TC-083 | CT-116 | TC-084 |
+| CT-117 | TC-086 | CT-118 | TC-087 | CT-119 | TC-088 | CT-120 | TC-089 |
 
 ## 3. Condições sem caso de teste
 
@@ -217,9 +227,9 @@ Nenhuma. As duas condições apontadas na primeira versão (CT-16 sem caso e CT-
 
 | Item | Quantidade |
 | --- | --- |
-| Condições de teste | 116 |
-| Casos de teste | 85 |
-| Automatizados | 65 |
-| Manuais | 20 |
-| Prioridade Alta | 51 |
+| Condições de teste | 120 |
+| Casos de teste | 89 |
+| Automatizados | 68 |
+| Manuais | 21 |
+| Prioridade Alta | 54 |
 | Condições sem caso | 0 |

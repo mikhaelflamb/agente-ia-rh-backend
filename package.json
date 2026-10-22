@@ -18,7 +18,8 @@
     "test:rotas": "vitest run test/rotas --reporter=verbose",
     "test:cobertura": "vitest run --coverage",
     "avaliar:busca": "tsx src/scripts/avaliar-busca.ts",
-    "test:rag": "vitest run --config vitest.rag.config.ts --reporter=verbose"
+    "test:rag": "vitest run --config vitest.rag.config.ts --reporter=verbose",
+    "avaliar:ponta-a-ponta": "tsx src/scripts/avaliar-ponta-a-ponta.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.137.0",

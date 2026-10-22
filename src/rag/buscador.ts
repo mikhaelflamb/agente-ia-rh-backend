@@ -95,12 +95,15 @@ export class BuscadorEmbeddings implements Buscador {
 export const RRF_K = 60;
 /** Itens da fusão que vão para o Claude na camada 7 */
 export const ITENS_HIBRIDO = 3;
-/** Para a camada 6, o 1º do TF-IDF precisa estar entre estes primeiros dos embeddings */
-const CONCORDANCIA_EMBEDDINGS = 3;
+/**
+ * Para a camada 6, o 1º do TF-IDF precisa estar entre estes primeiros dos embeddings. Com 3, a avaliação teve
+ * 4 respostas prontas com o item errado; com 1 (o mesmo 1º lugar nos dois), a camada 6 fica conservadora.
+ */
+const CONCORDANCIA_EMBEDDINGS = 1;
 
 /**
  * TF-IDF + embeddings por Reciprocal Rank Fusion. Cada buscador já aplica o filtro de perfil antes de buscar.
- * - camada 6: só quando o TF-IDF passa do limiar de aprovada e o 1º dele está entre os 3 primeiros dos embeddings;
+ * - camada 6: só quando o TF-IDF passa do limiar de aprovada e o 1º dele é também o 1º dos embeddings;
  * - camada 7: os 3 primeiros da fusão;
  * - camada 8 sem Claude: só quando os dois ficam abaixo dos próprios limiares de geração.
  * O score é o RRF normalizado: 1 para o 1º lugar nos dois rankings.

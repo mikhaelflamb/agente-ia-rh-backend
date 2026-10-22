@@ -121,6 +121,17 @@ describe('GeradorClaude', () => {
     expect(resposta.custoUsd).toBeGreaterThan(0);
   });
 
+  it('saída cortada pelo max_tokens vira sem certeza com aviso próprio', async () => {
+    const avisos: string[] = [];
+    const { gerador } = montarGeradorFalso(
+      { resposta: async () => null, stopReason: 'max_tokens' },
+      { registro: { warn: (mensagem) => avisos.push(mensagem) } },
+    );
+    const resposta = await gerador.gerar(pergunta, bruno, candidatos, []);
+    expect(resposta.confianca).toBe(0);
+    expect(avisos).toEqual([expect.stringContaining('max_tokens')]);
+  });
+
   it('erro da API cai no fallback roteirizado', async () => {
     const { gerador } = montarGeradorFalso({
       resposta: async () => {

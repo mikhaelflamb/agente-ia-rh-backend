@@ -43,10 +43,11 @@ describe('BuscadorHibrido', () => {
     expect(emb.perfis).toEqual([bruno]);
   });
 
-  it('camada 6 só quando o TF-IDF passa do limiar e o 1º dele está entre os 3 primeiros dos embeddings', async () => {
+  it('camada 6 só quando o TF-IDF passa do limiar e o 1º dele é também o 1º dos embeddings', async () => {
     const tfidf = falso('tfidf', [['va-valor', 0.8], ['va-operadora', 0.3]]);
-    const concordam = falso('embeddings', [['va-operadora', 0.95], ['va-ferias', 0.9], ['va-valor', 0.9]]);
-    const discordam = falso('embeddings', [['va-operadora', 0.95], ['va-ferias', 0.9], ['va-modalidade', 0.9], ['va-valor', 0.88]]);
+    const concordam = falso('embeddings', [['va-valor', 0.95], ['va-ferias', 0.9], ['va-operadora', 0.9]]);
+    // Antes bastava estar entre os 3 primeiros; com o item em 2º lugar, não há resposta pronta
+    const discordam = falso('embeddings', [['va-operadora', 0.95], ['va-valor', 0.9], ['va-ferias', 0.9]]);
 
     const sim = await new BuscadorHibrido(tfidf.buscador, concordam.buscador).buscar('x', bruno, 5);
     expect(sim[0]).toMatchObject({ item: { id: 'va-valor' }, aprovado: true });
