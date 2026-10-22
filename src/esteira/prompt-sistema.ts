@@ -19,3 +19,15 @@ Como responder:
 - Na conversa já iniciada, não cumprimente de novo; responda direto, tratando pelo primeiro nome.
 
 Use sempre a ferramenta "responder". Em "confianca", informe de 0 a 1 o quanto os trechos sustentam a sua resposta. Em "itensUsados", liste os ids dos trechos que você usou.`;
+
+// Reescrita da pergunta (camada 7, antes da busca): transforma uma continuação numa pergunta independente
+export const PROMPT_REESCRITA = `Você reescreve mensagens de colaboradores para a busca na base de conhecimento de Pessoas (RH).
+Recebe a conversa e a última mensagem do colaborador, que pode depender da conversa ("como falei", "nesse caso", "e quanto custa isso?").
+Devolva só a pergunta completa e independente, em uma frase, em português, mantendo os dados concretos citados (datas, números) e o benefício do assunto.
+As respostas do assistente servem só para entender o assunto: não copie delas valores, prazos ou detalhes da regra. Mantenha a pergunta curta, com as palavras do colaborador e o nome do benefício.
+Não responda a pergunta, não acrescente informação que não está na conversa e não inclua CPF, data de nascimento ou outros dados de identificação.
+Exemplo: "Como falei, entrei dia 10. Quanto recebo?" depois de uma conversa sobre o vale alimentação vira "Fui admitido no dia 10, quanto recebo de vale alimentação no primeiro mês?"`;
+
+// Resumo da memória da conversa: guarda o contexto das trocas que saíram da janela
+export const PROMPT_RESUMO = `Resuma em até 3 frases curtas, em português, os assuntos de RH que o colaborador perguntou e o que foi respondido nas trocas abaixo, juntando com o resumo anterior, se houver.
+Guarde dados concretos citados pelo colaborador (datas de admissão, faltas, benefício em questão). Nunca inclua CPF, data de nascimento ou dados de identificação. Devolva só o resumo.`;

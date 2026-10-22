@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Base | [02-plano-de-teste.md](02-plano-de-teste.md) (condições CT-01 a CT-104) |
+| Base | [02-plano-de-teste.md](02-plano-de-teste.md) (condições CT-01 a CT-110) |
 | Execução automatizada | `npm test` (todos) ou `npm run test:rotas` (rotas), no back-end |
 | Execução manual | Ambiente da seção 4 do Plano; reiniciar a API antes de cada bloco |
 | Data | 22/10/2026 |
@@ -82,12 +82,12 @@ Convenções:
 | ID | Resumo | Descrição | CT | Prioridade | Etapas e resultado esperado | Tipo | Referência |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | TC-033 | Continuação da conversa | Contexto da pergunta anterior | CT-44 | Alta | 1. Identificar Bruno e enviar "qual o valor do vale?". Esperado: camada 6.<br>2. Enviar "Queria tirar uma outra dúvida". Esperado: camada 7, convite.<br>3. Enviar "Entrei no dia 10. Quando vou receber o valor cheio?". Esperado: camada 7, va-admissao-valor.<br>4. Enviar "Como falei, eu entrei no dia 10. Neste caso, quanto eu receberia?". Esperado: camada 7, va-admissao-valor. | Automatizado | `rotas/chat-esteira.test.ts` › "a conversa do teste real não cai na camada 8 e aplica o item de admissão"; `rotas/chat.test.ts` › "continuação da conversa usa o item da pergunta anterior" |
-| TC-034 | Sem item relevante, sem Claude | A IA não é chamada sem base | CT-45 | Alta | 1. No modo Claude (mock), identificar Bruno e enviar "como funciona o vale transporte intermunicipal?". Esperado: camada 8, mock chamado 0 vezes. | Automatizado | `rotas/chat-claude.test.ts` › "pergunta sem item relevante não chama o mock"; `gerador-claude.test.ts` › "pergunta sem item relevante não chama o Claude e segue para a camada 8" |
+| TC-034 | Sem item relevante, sem Claude | A IA não é chamada sem base | CT-45 | Alta | 1. No modo Claude (mock), identificar Bruno e enviar "como funciona o vale transporte intermunicipal?". Esperado: camada 8, mock chamado 0 vezes. | Automatizado | `rotas/chat-claude.test.ts` › "pergunta sem item relevante não chama o modelo"; `gerador-claude.test.ts` › "pergunta sem item relevante não chama o Claude e segue para a camada 8" |
 | TC-035 | Resposta sem base descartada | `itensUsados` vazio ou desconhecido | CT-46 | Alta | 1. Configurar o mock com `itensUsados` []. Enviar o caso de admissão. Esperado: camada 8, `llm.modo` "claude".<br>2. Configurar o mock com um id não enviado. Esperado: confiança 0 e aviso "resposta sem base" no log. | Automatizado | `rotas/chat-claude.test.ts` › "itensUsados vazio vai para a camada 8"; `gerador-claude.test.ts` › "itensUsados %s vira sem certeza (resposta sem base)" |
 | TC-036 | Retorno fora do formato | Saída inválida vira sem certeza | CT-47 | Média | 1. Configurar o mock com `confianca` 7 e sem `tema`. Esperado: confiança 0, custo contabilizado. | Automatizado | `gerador-claude.test.ts` › "retorno inválido vira sem certeza" |
-| TC-037 | Conteúdo do prompt | Nada sensível vai ao Claude | CT-48, CT-49 | Alta | 1. Gerar resposta para Bruno com histórico. Esperado: prompt sem nascimento, sem dígitos do CPF, sem "confirmacao", com o id do trecho e a pergunta.<br>2. Gerar para Carla com item de plano. Esperado: sem `observacao`.<br>3. Gerar com 6 trocas. Esperado: só as 4 últimas, com as respostas do bot. | Automatizado | `gerador-claude.test.ts` › "monta o prompt sem CPF nem data de nascimento", "a observação dos itens não vai no prompt", "envia as últimas 4 trocas da conversa, com as respostas do bot" |
-| TC-038 | Falhas da API do Claude | Fallback roteirizado | CT-50 | Alta | 1. Mock lançando erro. Esperado: camada 7, `llm` {modo: "fallback"}, custo 0.<br>2. Mock que não responde, timeout 20 ms. Esperado: `fallback`.<br>3. Limite de 1 chamada por minuto e 2 chamadas. Esperado: 2ª em `fallback`, mock chamado 1 vez. | Automatizado | `rotas/chat-claude.test.ts` › "erro do cliente cai no fallback roteirizado"; `gerador-claude.test.ts` › "erro da API cai no fallback roteirizado", "timeout cai no fallback roteirizado", "limite por minuto cai no fallback sem chamar a API" |
-| TC-039 | Orçamento diário e custo | Custo real e corte por orçamento | CT-51, CT-96 | Alta | 1. Enviar o caso de admissão no modo Claude (mock). Esperado: `custo.llmUsd` igual ao calculado pelo `usage`, somado ao gasto do dia.<br>2. Esgotar o orçamento e repetir. Esperado: `orcamento-esgotado`, mock não chamado.<br>3. Virar o dia (relógio simulado à meia-noite de Brasília). Esperado: volta a `claude`. | Automatizado | `rotas/chat-claude.test.ts` › "o custo vem do usage", "orçamento esgotado usa o roteirizado sem chamar o mock"; `gerador-claude.test.ts` › "orçamento diário esgotado passa a usar o roteirizado até o dia seguinte" |
+| TC-037 | Conteúdo do prompt | Nada sensível vai ao Claude | CT-48, CT-49 | Alta | 1. Gerar resposta para Bruno com histórico. Esperado: prompt sem nascimento, sem dígitos do CPF, sem "confirmacao", com o id do trecho e a pergunta.<br>2. Gerar para Carla com item de plano. Esperado: sem `observacao`.<br>3. Gerar com 6 trocas. Esperado: só as 4 últimas, com as respostas do bot. | Automatizado | `gerador-claude.test.ts` › "monta o prompt sem CPF nem data de nascimento, com saída estruturada e cache no sistema", "a observação dos itens não vai no prompt", "envia as últimas 4 trocas da conversa, com as respostas do bot" |
+| TC-038 | Falhas da API do Claude | Fallback roteirizado | CT-50 | Alta | 1. Mock lançando erro. Esperado: camada 7, `llm` {modo: "fallback"}, custo 0.<br>2. Mock que não responde, timeout 20 ms. Esperado: `fallback`.<br>3. Limite de 1 chamada por minuto e 2 chamadas. Esperado: 2ª em `fallback`, mock chamado 1 vez. | Automatizado | `rotas/chat-claude.test.ts` › "erro do modelo cai no fallback roteirizado"; `gerador-claude.test.ts` › "erro da API cai no fallback roteirizado", "timeout cai no fallback roteirizado", "limite por minuto cai no fallback sem chamar a API" |
+| TC-039 | Orçamento diário e custo | Custo real e corte por orçamento | CT-51, CT-96 | Alta | 1. Enviar o caso de admissão no modo Claude (mock). Esperado: `custo.llmUsd` igual ao calculado pelo `usage`, somado ao gasto do dia.<br>2. Esgotar o orçamento e repetir. Esperado: `orcamento-esgotado`, mock não chamado.<br>3. Virar o dia (relógio simulado à meia-noite de Brasília). Esperado: volta a `claude`. | Automatizado | `rotas/chat-claude.test.ts` › "o custo vem do usage_metadata", "orçamento esgotado usa o roteirizado sem chamar o modelo"; `gerador-claude.test.ts` › "orçamento diário esgotado passa a usar o roteirizado até o dia seguinte" |
 | TC-040 | Classificação do Claude com texto fixo | Condução, fora de escopo e dado pessoal | CT-52 | Média | 1. No modo Claude real, identificar Bruno e enviar "qual o valor do vale? e quem ganhou a última copa?". Registrar a camada.<br>2. Enviar uma pergunta sobre benefícios que peça um dado individual sem as palavras da lista (ex.: "quanto vai cair na minha conta este mês?"). Esperado: se a camada for 7 com tema `dado-pessoal`, o texto é o fixo de `mensagens.ts`. | Manual | manual |
 | TC-041 | Qualidade e tom das respostas do Claude | Avaliação humana das respostas geradas | CT-53, CT-54, CT-55 | Alta | 1. No modo Claude real, executar a conversa do TC-033 e mais 10 perguntas de caso específico sobre VA e plano.<br>2. Para cada resposta, verificar: um balão, sem markdown, sem travessões, até 3 parágrafos, primeiro nome, sem novo cumprimento, sem valores calculados que não estão na base, indicação do cartão ou do DP quando cabe, tom cordial.<br>3. Registrar as não conformidades por resposta. Esperado: nenhuma resposta com informação fora da base. | Manual | manual |
 
@@ -145,12 +145,23 @@ Convenções:
 
 | ID | Resumo | Descrição | CT | Prioridade | Etapas e resultado esperado | Tipo | Referência |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| TC-067 | Identificação fora do histórico da LLM | Pelo fluxo real da conversa | CT-16 | Alta | 1. No modo Claude (mock), enviar "bom dia" como Bruno e a confirmação certa.<br>2. Enviar "Entrei no dia 10. Quando vou receber o valor cheio?". Esperado: o prompt enviado ao mock tem "(dados de identificação omitidos)" duas vezes e não tem a data de nascimento (com ou sem barras) nem os dígitos do CPF. | Automatizado | `rotas/chat-claude.test.ts` › "as mensagens de identificação não entram no histórico enviado à LLM" |
+| TC-067 | Identificação fora do histórico da LLM | Pelo fluxo real da conversa | CT-16 | Alta | 1. No modo Claude (mock), enviar "bom dia" como Bruno e a confirmação certa.<br>2. Enviar "Entrei no dia 10. Quando vou receber o valor cheio?". Esperado: o prompt enviado ao modelo não tem nenhuma mensagem da identificação: nem a saudação, nem a data de nascimento (com ou sem barras) nem os dígitos do CPF. | Automatizado | `rotas/chat-claude.test.ts` › "as mensagens de identificação não entram no histórico enviado à LLM nem na memória" |
 | TC-068 | Aviso no segundo transbordo | O aviso volta a sair uma vez | CT-20 | Média | 1. Transferir Bruno e enviar uma mensagem. Esperado: aviso de encaminhamento.<br>2. Enviar "Encerrar atendimento". Esperado: `identificado`.<br>3. Pedir atendente de novo e enviar duas mensagens. Esperado: a 1ª com o aviso; a 2ª com `respostas` []. | Automatizado | `rotas/chat-atendente.test.ts` › "num segundo transbordo na mesma sessão, o aviso volta a sair uma vez" |
 | TC-069 | Bloqueio não é contornado com nova sessão | Sessão nova e reinício da conversa | CT-101 | Alta | 1. Bloquear Bruno e enviar "oi" sem `sessaoId`. Esperado: `sessaoId` novo, camada 2, `bloqueado`; a confirmação certa nessa sessão também volta `bloqueado`.<br>2. Bloquear Carla, chamar `/api/chat/reiniciar` e enviar uma dúvida sem `sessaoId`. Esperado: `bloqueado`.<br>3. Com Bruno bloqueado, identificar Carla. Esperado: Carla é identificada. | Automatizado | `rotas/chat-bloqueio.test.ts` › "nova mensagem sem sessaoId continua bloqueada", "reiniciar a conversa não libera o perfil", "o bloqueio de um perfil não afeta outro" |
 | TC-070 | Fim do bloqueio | Depois de BLOQUEIO_MINUTOS | CT-102 | Alta | 1. Com relógio simulado, bloquear Bruno.<br>2. Avançar BLOQUEIO_MINUTOS menos 1 minuto e enviar "oi". Esperado: `bloqueado`.<br>3. Avançar mais 2 minutos e enviar "oi". Esperado: `aguardando-confirmacao`, pedido de data de nascimento.<br>4. Enviar uma confirmação errada. Esperado: "2 tentativas". | Automatizado | `rotas/chat-bloqueio.test.ts` › "depois de BLOQUEIO_MINUTOS, volta a pedir confirmação" |
 | TC-071 | POST /api/chat/desbloquear | Liberação na demonstração | CT-103 | Média | 1. Bloquear Bruno e chamar a rota com `{ perfilId: "bruno" }`. Esperado: 200 `{ perfilId: "bruno", estavaBloqueado: true }`; a sessão volta a pedir confirmação e a confirmação certa identifica.<br>2. Chamar com Ana, sem bloqueio. Esperado: `estavaBloqueado` false.<br>3. Chamar com "xyz". Esperado: 404.<br>4. Chamar sem `perfilId`. Esperado: 400. | Automatizado | `rotas/chat-desbloquear.test.ts` (todos os testes) |
 | TC-072 | Limite por minuto por perfil | Trocar de sessão não dribla o limite | CT-104 | Alta | 1. Enviar "oi" como Bruno 10 vezes, cada uma sem `sessaoId`. Esperado: nenhuma na camada 1.<br>2. Enviar a 11ª. Esperado: camada 1, "muitas mensagens".<br>3. Enviar "oi" como Ana. Esperado: camada 2. | Automatizado | `rotas/chat-bloqueio.test.ts` › "trocar de sessão não zera a contagem" |
+
+### 1.14 Memória da conversa e reescrita da pergunta
+
+| ID | Resumo | Descrição | CT | Prioridade | Etapas e resultado esperado | Tipo | Referência |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TC-073 | Memória sem dados de identificação | Só trocas de conteúdo | CT-105, CT-16 | Alta | 1. No modo Claude (mock), enviar "qual o valor do vale?" como Bruno, uma confirmação errada, a certa, "bom dia" e o caso de admissão.<br>2. Ler a memória da sessão e o prompt enviado. Esperado: só "qual o valor do vale?" e o caso de admissão; nenhuma data, dígito do CPF, "999" ou "bom dia".<br>3. Classificar trocas de cada camada. Esperado: só camadas 6 a 8 de conteúdo; condução, fora de escopo e mensagem curta ficam de fora. | Automatizado | `rotas/chat-claude.test.ts` › "as mensagens de identificação não entram no histórico enviado à LLM nem na memória"; `memoria.test.ts` › describe "ehTrocaDeConteudo" |
+| TC-074 | Janela e resumo da memória | 6 trocas, resumo com chave | CT-106 | Média | 1. Adicionar 8 trocas sem resumidor. Esperado: ficam as 6 últimas, sem resumo.<br>2. Repetir com resumidor. Esperado: 2 chamadas de resumo, resumo acumulado, custo somado, 6 trocas mantidas. | Automatizado | `memoria.test.ts` › describe "MemoriaConversa" |
+| TC-075 | Reescrita só em continuações | Quando chamar o Claude para reescrever | CT-107 | Alta | 1. Identificar Bruno e enviar o caso de admissão. Esperado: reescrita não chamada, sem `perguntaReescrita`.<br>2. Enviar "Como falei, eu entrei no dia 10. Neste caso, quanto eu receberia?". Esperado: 1 chamada de reescrita com o histórico, `perguntaReescrita` preenchida, camada 7.<br>3. Mandar "e quanto custa isso?" numa sessão sem histórico. Esperado: reescrita não chamada.<br>4. Conferir a regra para frases com e sem continuação e sem chave. Esperado: conforme a tabela do teste; sem chave, null. | Automatizado | `rotas/chat-claude.test.ts` › "só reescreve continuações e soma o custo da reescrita ao da resposta", "sem continuação nem histórico, não chama a reescrita"; `memoria.test.ts` › describe "reescrita" |
+| TC-076 | Busca com a pergunta reescrita | A reescrita muda o item encontrado | CT-108 | Alta | 1. Identificar Ana, enviar "perdi meu cartão do vale" e, com a reescrita "Quanto custa a segunda via do cartão do vale alimentação?", enviar "e quanto custa isso?". Esperado: 1º trecho enviado ao Claude é va-segunda-via (sozinha, a mensagem traria um plano de saúde).<br>2. Com uma reescrita sem relação com a base, enviar a continuação do caso de admissão. Esperado: reescrita descartada, item de admissão mantido. | Automatizado | `rotas/chat-claude.test.ts` › "a busca usa a pergunta reescrita", "reescrita que não acha nada na base não substitui a busca" |
+| TC-077 | Custo e travas da reescrita | Soma de custos e limites | CT-109 | Alta | 1. Na continuação do TC-075, conferir `custo.llmUsd`. Esperado: custo da resposta + custo da reescrita.<br>2. Reescrever com `max_tokens` 80. Esperado: custo somado ao orçamento do dia.<br>3. Com orçamento esgotado ou erro do modelo. Esperado: reescrita null, sem chamar o modelo no primeiro caso. | Automatizado | `rotas/chat-claude.test.ts` › "só reescreve continuações e soma o custo da reescrita ao da resposta"; `gerador-claude.test.ts` › "reescreve com max_tokens 80, enviando o histórico e somando o custo", "reescrita respeita orçamento e falhas: devolve null" |
+| TC-078 | Qualidade da reescrita | Avaliação com o Claude real | CT-110 | Média | 1. Com chave, rodar `npm run avaliar:busca -- --categoria continuacao --reescrita` três vezes.<br>2. Conferir as perguntas reescritas. Esperado: mantêm datas e números do colaborador, não copiam valores da resposta, sem dados de identificação; registrar a variação do hit@1. | Manual | manual (`docs/avaliacao/reescrita-continuacoes.md`) |
 
 ## 2. Matriz de rastreabilidade CT × TC
 
@@ -171,7 +182,7 @@ Convenções:
 | CT-13 | TC-012 | CT-38 | TC-030 | CT-63 | TC-048 | CT-88 | TC-058 |
 | CT-14 | TC-012, TC-069 | CT-39 | TC-030 | CT-64 | TC-049 | CT-89 | TC-058 |
 | CT-15 | TC-007 | CT-40 | TC-031 | CT-65 | TC-049 | CT-90 | TC-059 |
-| CT-16 | TC-067 | CT-41 | TC-032 | CT-66 | TC-050 | CT-91 | TC-060 |
+| CT-16 | TC-067, TC-073 | CT-41 | TC-032 | CT-66 | TC-050 | CT-91 | TC-060 |
 | CT-17 | TC-013 | CT-42 | TC-029 | CT-67 | TC-050 | CT-92 | TC-054 |
 | CT-18 | TC-013 | CT-43 | TC-032 | CT-68 | TC-051 | CT-93 | TC-061 |
 | CT-19 | TC-014 | CT-44 | TC-033 | CT-69 | TC-051 | CT-94 | TC-062 |
@@ -182,6 +193,8 @@ Convenções:
 | CT-24 | TC-018 | CT-49 | TC-037 | CT-74 | TC-053 | CT-99 | TC-065 |
 | CT-25 | TC-018 | CT-50 | TC-038 | CT-75 | TC-054 | CT-100 | TC-066 |
 | CT-101 | TC-069 | CT-102 | TC-070 | CT-103 | TC-071 | CT-104 | TC-072 |
+| CT-105 | TC-073 | CT-106 | TC-074 | CT-107 | TC-075 | CT-108 | TC-076 |
+| CT-109 | TC-077 | CT-110 | TC-078 | | | | |
 
 ## 3. Condições sem caso de teste
 
@@ -191,9 +204,9 @@ Nenhuma. As duas condições apontadas na primeira versão (CT-16 sem caso e CT-
 
 | Item | Quantidade |
 | --- | --- |
-| Condições de teste | 104 |
-| Casos de teste | 72 |
-| Automatizados | 54 |
-| Manuais | 18 |
-| Prioridade Alta | 44 |
+| Condições de teste | 110 |
+| Casos de teste | 78 |
+| Automatizados | 59 |
+| Manuais | 19 |
+| Prioridade Alta | 48 |
 | Condições sem caso | 0 |

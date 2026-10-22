@@ -224,7 +224,16 @@ Gerais
 - **CT-96** O custo por resposta com o Claude fica perto de US$ 0,0006 e as camadas 1 a 6 e 8 não têm custo de IA.
 - **CT-97** * O orçamento diário padrão comporta cerca de 800 respostas geradas.
 
-### 5.12 Apoio à demonstração (simulador)
+### 5.12 Memória da conversa e reescrita da pergunta (camada 7)
+
+- **CT-105** A memória guarda só trocas de conteúdo das camadas 6 a 8; nunca identificação (data e dígitos), comandos, alertas, mensagens do atendente, condução, fora de escopo ou dado pessoal. A dúvida pendente entra no lugar da mensagem de confirmação.
+- **CT-106** A memória mantém as últimas 6 trocas; com chave, as antigas viram resumo; sem chave, são descartadas.
+- **CT-107** A reescrita só é chamada em continuações (expressão de continuação ou pronome sem tema próprio), com histórico e com chave; a pergunta usada aparece em `perguntaReescrita`; sem chave, vale a concatenação.
+- **CT-108** A busca usa a pergunta reescrita; reescrita que não alcança o limiar de geração é descartada.
+- **CT-109** O custo da mensagem soma a reescrita e a resposta; reescrita e resumo passam por orçamento, limite por minuto, timeout e fallback.
+- **CT-110** * A pergunta reescrita mantém os dados do colaborador, não copia detalhes da resposta e não inclui dados de identificação.
+
+### 5.13 Apoio à demonstração (simulador)
 
 - **CT-98** O simulador mostra cada resposta num balão e, com `respostas: []`, mostra só a mensagem do colaborador.
 - **CT-99** Com a API fora do ar, o simulador avisa e volta sozinho em até 15 s depois que ela responde.

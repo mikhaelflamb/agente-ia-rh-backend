@@ -1,27 +1,24 @@
-import type Anthropic from '@anthropic-ai/sdk';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { calcularCustoUsd, GeradorClaude, type OpcoesClaude } from '../../src/esteira/gerador-claude.js';
+import type { BaseMessage } from '@langchain/core/messages';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { buscarPerfil } from '../../src/data/carregar.js';
 import type { PerfilCadastrado } from '../../src/dominio/tipos.js';
+import { GeradorClaude } from '../../src/esteira/gerador-claude.js';
 import { OrcamentoDiario } from '../../src/esteira/orcamento.js';
+import { memoriaDa } from '../../src/rag/memoria.js';
 import { criarAppDeTeste, ids } from '../helpers/app.js';
+import { criarChatFalso, CUSTO_USO, CUSTO_USO_CURTO, PRECOS } from '../helpers/chat-falso.js';
 
-// Casos cobertos (POST /api/chat com o GeradorClaude e o cliente da Anthropic mockado, sem rede):
-// - a camada 7 usa o mock e devolve o modo "claude" com os tokens
-// - o custo da resposta é calculado a partir do usage
+// Casos cobertos (POST /api/chat com o GeradorClaude e o ChatAnthropic do LangChain substituído por um modelo falso, sem rede):
+// - a camada 7 usa o modelo e devolve o modo "claude" com os tokens
+// - o custo da resposta é calculado a partir do usage_metadata
 // - itensUsados vazio → camada 8
-// - erro do cliente → fallback roteirizado
-// - orçamento esgotado → modo "orcamento-esgotado", sem chamar o mock
-// - pergunta sem item relevante não chama o mock
-// - pelo fluxo real da conversa, as mensagens de identificação não entram no histórico enviado à LLM
-
-const PRECOS = { entrada: 1, saida: 5, cacheLeitura: 0.1, cacheEscrita: 1.25 };
-const USO = {
-  input_tokens: 2000,
-  output_tokens: 300,
-  cache_read_input_tokens: 1500,
-  cache_creation_input_tokens: 0,
-} as Anthropic.Usage;
+// - erro do modelo → fallback roteirizado
+// - orçamento esgotado → modo "orcamento-esgotado", sem chamar o modelo
+// - pergunta sem item relevante não chama o modelo
+// - pelo fluxo real da conversa, as mensagens de identificação não entram no histórico enviado à LLM nem na memória
+// - a reescrita da pergunta só é chamada em continuações e aparece em perguntaReescrita
+// - a busca usa a pergunta reescrita; reescrita que não acha nada na base é descartada
+// - o custo soma a chamada de reescrita e a de resposta
 
 const RESPOSTA_PADRAO = {
   resposta: 'Bruno, como você entrou no dia 10, o mês da admissão é proporcional.',
@@ -30,23 +27,23 @@ const RESPOSTA_PADRAO = {
   itensUsados: ['va-admissao-valor'],
 };
 
-let saidaFerramenta: unknown = RESPOSTA_PADRAO;
+let saidaResposta: unknown = RESPOSTA_PADRAO;
+let textoReescrita = 'Fui admitido no dia 10, quanto recebo de vale alimentação no primeiro mês?';
 let falhar = false;
 
-const create = vi.fn(async () => {
-  if (falhar) throw Object.assign(new Error('falha simulada'), { status: 500 });
-  return {
-    model: 'claude-haiku-5-5',
-    usage: USO,
-    content: [{ type: 'tool_use', id: 'toolu_1', name: 'responder', input: saidaFerramenta }],
-  } as unknown as Anthropic.Message;
+const chat = criarChatFalso({
+  resposta: async () => {
+    if (falhar) throw Object.assign(new Error('falha simulada'), { status: 500 });
+    return saidaResposta;
+  },
+  texto: async () => textoReescrita,
 });
 
 const orcamento = new OrcamentoDiario(1);
 
 const teste = criarAppDeTeste({
   gerador: new GeradorClaude({
-    cliente: { messages: { create } } as unknown as OpcoesClaude['cliente'],
+    criarModelo: chat.criarModelo,
     modelo: 'claude-haiku-5-5',
     maxTokens: 400,
     timeoutMs: 1000,
@@ -58,41 +55,44 @@ const teste = criarAppDeTeste({
 });
 
 const CASO_ESPECIFICO = 'Entrei no dia 10. Quando vou receber o valor cheio?';
+const CONTINUACAO = 'Como falei, eu entrei no dia 10. Neste caso, quanto eu receberia?';
+
+const promptDa = (chamada: [BaseMessage[], unknown]) => JSON.stringify(chamada[0].map((mensagem) => mensagem.content));
 
 beforeEach(() => {
-  saidaFerramenta = RESPOSTA_PADRAO;
+  saidaResposta = RESPOSTA_PADRAO;
+  textoReescrita = 'Fui admitido no dia 10, quanto recebo de vale alimentação no primeiro mês?';
   falhar = false;
   orcamento.zerar();
-  create.mockClear();
+  chat.resposta.mockClear();
+  chat.texto.mockClear();
 });
 
 describe('POST /api/chat no modo claude (mock)', () => {
-  it('a camada 7 usa o mock', async () => {
+  it('a camada 7 usa o modelo', async () => {
     const saida = await teste.perguntar('bruno', CASO_ESPECIFICO);
-    expect(create).toHaveBeenCalledTimes(1);
+    expect(chat.resposta).toHaveBeenCalledTimes(1);
     expect(saida.camada).toBe(7);
     expect(saida.respostas).toEqual([RESPOSTA_PADRAO.resposta]);
     expect(ids(saida)).toEqual(['va-admissao-valor']);
-    expect(saida.llm).toMatchObject({ modo: 'claude', modelo: 'claude-haiku-5-5', tokensEntrada: 2000, tokensSaida: 300 });
+    expect(saida.llm).toMatchObject({ modo: 'claude', modelo: 'claude-haiku-5-5', tokensEntrada: 6500, tokensSaida: 250 });
   });
 
-  it('o custo vem do usage', async () => {
+  it('o custo vem do usage_metadata', async () => {
     const saida = await teste.perguntar('bruno', CASO_ESPECIFICO);
-    // 2000 × 1 + 300 × 5 + 1500 × 0,1 = 3650 US$ por milhão
-    expect(saida.custo.llmUsd).toBeCloseTo(0.00365, 10);
-    expect(saida.custo.llmUsd).toBeCloseTo(calcularCustoUsd(USO, PRECOS), 10);
-    expect(orcamento.gastoHojeUsd()).toBeCloseTo(0.00365, 10);
+    expect(saida.custo.llmUsd).toBeCloseTo(CUSTO_USO, 10);
+    expect(orcamento.gastoHojeUsd()).toBeCloseTo(CUSTO_USO, 10);
   });
 
   it('itensUsados vazio vai para a camada 8', async () => {
-    saidaFerramenta = { ...RESPOSTA_PADRAO, itensUsados: [] };
+    saidaResposta = { ...RESPOSTA_PADRAO, itensUsados: [] };
     const saida = await teste.perguntar('bruno', CASO_ESPECIFICO);
-    expect(create).toHaveBeenCalledTimes(1);
+    expect(chat.resposta).toHaveBeenCalledTimes(1);
     expect(saida.camada).toBe(8);
     expect(saida.llm.modo).toBe('claude');
   });
 
-  it('erro do cliente cai no fallback roteirizado', async () => {
+  it('erro do modelo cai no fallback roteirizado', async () => {
     falhar = true;
     const saida = await teste.perguntar('bruno', CASO_ESPECIFICO);
     expect(saida.camada).toBe(7);
@@ -101,31 +101,92 @@ describe('POST /api/chat no modo claude (mock)', () => {
     expect(ids(saida)).toContain('va-admissao-valor');
   });
 
-  it('orçamento esgotado usa o roteirizado sem chamar o mock', async () => {
+  it('orçamento esgotado usa o roteirizado sem chamar o modelo', async () => {
     orcamento.somar(5);
     const saida = await teste.perguntar('bruno', CASO_ESPECIFICO);
-    expect(create).not.toHaveBeenCalled();
+    expect(chat.resposta).not.toHaveBeenCalled();
     expect(saida.llm.modo).toBe('orcamento-esgotado');
   });
 
-  it('as mensagens de identificação não entram no histórico enviado à LLM', async () => {
+  it('as mensagens de identificação não entram no histórico enviado à LLM nem na memória', async () => {
     const { confirmacao } = buscarPerfil('bruno') as PerfilCadastrado;
-    const sessaoId = await teste.identificar('bruno', 'bom dia');
+    const { sessaoId } = await teste.enviar('bruno', 'qual o valor do vale?');
+    await teste.enviar('bruno', '01/01/2000, 999', sessaoId);
+    await teste.enviar('bruno', `${confirmacao.nascimento}, ${confirmacao.digitosCpf}`, sessaoId);
+    await teste.enviar('bruno', 'bom dia', sessaoId);
     await teste.enviar('bruno', CASO_ESPECIFICO, sessaoId);
 
-    expect(create).toHaveBeenCalledTimes(1);
-    const params = (create.mock.calls[0] as unknown[])[0] as Anthropic.MessageCreateParamsNonStreaming;
-    const prompt = JSON.stringify(params.messages);
-    // As duas mensagens da identificação (a saudação e a confirmação) ficam omitidas
-    expect(prompt.match(/\(dados de identificação omitidos\)/g)).toHaveLength(2);
-    expect(prompt).not.toContain(confirmacao.nascimento);
-    expect(prompt).not.toContain(confirmacao.nascimento.replaceAll('/', ''));
-    expect(prompt).not.toMatch(new RegExp(`\\b${confirmacao.digitosCpf}\\b`));
+    expect(chat.resposta).toHaveBeenCalledTimes(1);
+    const prompt = promptDa(chat.resposta.mock.calls[0]);
+    for (const texto of [prompt, JSON.stringify(await memoriaDa(sessaoId).trocas())]) {
+      expect(texto).not.toContain(confirmacao.nascimento);
+      expect(texto).not.toContain(confirmacao.nascimento.replaceAll('/', ''));
+      expect(texto).not.toMatch(new RegExp(`\\b${confirmacao.digitosCpf}\\b`));
+      expect(texto).not.toContain('999');
+      expect(texto).not.toContain('bom dia');
+    }
+    // A dúvida pendente entra na memória no lugar da mensagem de confirmação
+    expect((await memoriaDa(sessaoId).trocas()).map((troca) => troca.pergunta)).toEqual([
+      'qual o valor do vale?',
+      CASO_ESPECIFICO,
+    ]);
+    expect(prompt).toContain('Colaborador: qual o valor do vale?');
   });
 
-  it('pergunta sem item relevante não chama o mock', async () => {
+  it('pergunta sem item relevante não chama o modelo', async () => {
     const saida = await teste.perguntar('bruno', 'como funciona o vale transporte intermunicipal?');
-    expect(create).not.toHaveBeenCalled();
+    expect(chat.resposta).not.toHaveBeenCalled();
     expect(saida.camada).toBe(8);
+  });
+});
+
+describe('POST /api/chat: reescrita da pergunta (mock)', () => {
+  it('só reescreve continuações e soma o custo da reescrita ao da resposta', async () => {
+    const sessaoId = await teste.identificar('bruno');
+    const primeira = await teste.enviar('bruno', CASO_ESPECIFICO, sessaoId);
+    expect(chat.texto).not.toHaveBeenCalled();
+    expect(primeira.perguntaReescrita).toBeUndefined();
+
+    const continuacao = await teste.enviar('bruno', CONTINUACAO, sessaoId);
+    expect(chat.texto).toHaveBeenCalledTimes(1);
+    expect(promptDa(chat.texto.mock.calls[0])).toContain(CASO_ESPECIFICO);
+    expect(continuacao.perguntaReescrita).toBe(textoReescrita);
+    expect(continuacao.camada).toBe(7);
+    expect(continuacao.custo.llmUsd).toBeCloseTo(CUSTO_USO + CUSTO_USO_CURTO, 10);
+    // A resposta recebe a pergunta reescrita junto com a original
+    expect(promptDa(chat.resposta.mock.calls[1])).toContain(textoReescrita);
+  });
+
+  it('sem continuação nem histórico, não chama a reescrita', async () => {
+    await teste.perguntar('bruno', 'qual o valor do vale?');
+    await teste.perguntar('carla', 'e quanto custa isso?');
+    expect(chat.texto).not.toHaveBeenCalled();
+  });
+
+  it('reescrita que não acha nada na base não substitui a busca', async () => {
+    const sessaoId = await teste.identificar('bruno');
+    await teste.enviar('bruno', CASO_ESPECIFICO, sessaoId);
+    textoReescrita = 'xpto qwerty zzz';
+    const saida = await teste.enviar('bruno', CONTINUACAO, sessaoId);
+    expect(chat.texto).toHaveBeenCalledTimes(1);
+    expect(saida.perguntaReescrita).not.toBe(textoReescrita);
+    expect(ids(saida)).toContain('va-admissao-valor');
+    // A chamada de reescrita foi feita e entra no custo, mesmo descartada
+    expect(saida.custo.llmUsd).toBeCloseTo(CUSTO_USO + CUSTO_USO_CURTO, 10);
+  });
+
+  it('a busca usa a pergunta reescrita', async () => {
+    const sessaoId = await teste.identificar('ana');
+    await teste.enviar('ana', 'perdi meu cartão do vale', sessaoId);
+    textoReescrita = 'Quanto custa a segunda via do cartão do vale alimentação?';
+    saidaResposta = { ...RESPOSTA_PADRAO, itensUsados: ['va-segunda-via'] };
+
+    // Sozinha, "e quanto custa isso?" traz um plano de saúde em 1º lugar (ver docs/avaliacao/busca-tfidf.md, P37)
+    const saida = await teste.enviar('ana', 'e quanto custa isso?', sessaoId);
+    expect(saida.perguntaReescrita).toBe(textoReescrita);
+    const prompt = promptDa(chat.resposta.mock.calls.at(-1) as [BaseMessage[], unknown]);
+    const primeiroTrecho = prompt.match(/\[([a-z0-9-]+)\] Tema/)?.[1];
+    expect(primeiroTrecho).toBe('va-segunda-via');
+    expect(ids(saida)).toEqual(['va-segunda-via']);
   });
 });

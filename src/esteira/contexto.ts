@@ -1,5 +1,6 @@
 import type { ItemBase, Perfil } from '../dominio/tipos.js';
 import type { Limiares } from '../rag/buscador.js';
+import type { MemoriaConversa } from '../rag/memoria.js';
 import type { ItemRelevante } from './busca.js';
 import type { GeradorResposta, InfoLlm } from './gerador.js';
 import type { Sessao } from './sessoes.js';
@@ -26,6 +27,10 @@ export interface Contexto {
   rankingComContexto: boolean;
   /** Item achado pela camada 6 numa pergunta sobre o caso da pessoa, para a camada 7 aplicar */
   principal?: ItemBase;
+  /** Memória da conversa (só trocas de conteúdo), usada na reescrita e na camada 7 */
+  memoria: MemoriaConversa;
+  /** Pergunta usada na busca quando a mensagem é continuação (reescrita pelo Claude ou concatenada) */
+  perguntaReescrita?: string;
   /** Preenchido pela camada 7 quando o gerador é chamado */
   llm?: InfoLlm;
   custoLlmUsd: number;

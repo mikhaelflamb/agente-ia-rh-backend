@@ -16,7 +16,7 @@ const MAX_PALAVRAS_CURTA = 4;
 const CASO_ESPECIFICO =
   /\d|\b(no meu caso|meu caso|minha situacao|eu entrei|entrei|fui admitid[oa]|quanto eu|eu (recebo|receberia|vou receber))\b/;
 
-const CONTINUACAO =
+export const CONTINUACAO =
   /\b(nesse caso|neste caso|como (eu )?(falei|disse)|e se|e quanto|isso|disso|nisso|entao|dai)\b/;
 
 const CONDUCAO = /\b(duvida|pergunta|questao|entendi|ok|certo|beleza)\b/;

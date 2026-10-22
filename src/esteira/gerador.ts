@@ -1,8 +1,8 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { ChatAnthropic } from '@langchain/anthropic';
 import { env } from '../env.js';
 import type { ItemBase, PerfilCadastrado } from '../dominio/tipos.js';
 import type { ItemRelevante } from './busca.js';
-import { GeradorClaude } from './gerador-claude.js';
+import { GeradorClaude, type ModeloChat } from './gerador-claude.js';
 import { ehConducao, TEMA_CONDUCAO } from './conversa.js';
 import { mensagens } from './mensagens.js';
 import { normalizarTexto } from './normalizar.js';
@@ -36,6 +36,16 @@ export interface RespostaGerada {
 export interface OpcoesGeracao {
   /** A resposta vai no mesmo balão da confirmação: não abrir com o nome da pessoa */
   semNome?: boolean;
+  /** Resumo das trocas antigas da memória da conversa */
+  resumo?: string;
+  /** Pergunta completa reescrita a partir do histórico (continuações) */
+  perguntaReescrita?: string;
+}
+
+/** Resultado das chamadas curtas ao Claude (reescrita da pergunta e resumo da memória) */
+export interface RespostaAuxiliar {
+  texto: string;
+  custoUsd: number;
 }
 
 // Camada 7 depende só desta interface: o GeradorClaude e o GeradorRoteirizado são trocáveis
@@ -49,6 +59,10 @@ export interface GeradorResposta {
     historico: Troca[],
     opcoes?: OpcoesGeracao,
   ): Promise<RespostaGerada>;
+  /** Pergunta completa e independente a partir do histórico; sem ele (roteirizado), a esteira concatena */
+  reescrever?(mensagem: string, historico: Troca[], resumo?: string): Promise<RespostaAuxiliar | null>;
+  /** Resumo das trocas antigas da memória; sem ele (roteirizado), elas são descartadas */
+  resumir?(trocas: Troca[], resumoAnterior?: string): Promise<RespostaAuxiliar | null>;
 }
 
 const ITENS_POR_RESPOSTA = 2;
@@ -95,8 +109,18 @@ export const orcamentoDiario = new OrcamentoDiario(env.LLM_ORCAMENTO_DIARIO_USD)
 /** Claude quando houver ANTHROPIC_API_KEY; senão, o roteirizado */
 export function criarGerador(): GeradorResposta {
   if (!env.ANTHROPIC_API_KEY) return new GeradorRoteirizado();
+  const apiKey = env.ANTHROPIC_API_KEY;
   return new GeradorClaude({
-    cliente: new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }),
+    // LangChain: um ChatAnthropic por uso (resposta, reescrita e resumo), sem novas tentativas automáticas
+    criarModelo: ({ maxTokens }) =>
+      new ChatAnthropic({
+        apiKey,
+        model: env.ANTHROPIC_MODEL,
+        maxTokens,
+        maxRetries: 0,
+        // Saída estruturada usa ferramenta forçada, que exige o thinking desligado
+        thinking: { type: 'disabled' },
+      }) as unknown as ModeloChat,
     modelo: env.ANTHROPIC_MODEL,
     maxTokens: env.LLM_MAX_TOKENS,
     timeoutMs: env.LLM_TIMEOUT_MS,
