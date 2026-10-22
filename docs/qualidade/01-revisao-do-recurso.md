@@ -1,0 +1,137 @@
+# QA1 · Revisão do recurso
+
+| Campo | Valor |
+| --- | --- |
+| Produto | Agente de IA de Pessoas (demonstração local) |
+| Empresa | Grupo Flamboyant · TI, área demandante Pessoas e Cultura Organizacional |
+| Recurso em teste | Atendimento do colaborador pela esteira de 8 camadas e rotas da API |
+| Técnica | Teste estático (revisão da documentação e do código) |
+| Base revisada | README do back-end e do front-end, CLAUDE.md do front-end, `src/` do back-end, testes existentes |
+| Data | 22/10/2026 |
+
+## 1. Objetivo da revisão
+
+Descrever o recurso como ele está implementado hoje, servindo de base de teste (*test basis*) para o Plano de Teste (QA2) e o Catálogo de Testes (QA3). Onde a documentação não responde, a dúvida fica registrada como Lacuna em vez de suposição.
+
+## 2. Descrição atualizada do recurso
+
+### 2.1 Visão geral
+
+O Agente de IA de Pessoas é um chatbot de RH pensado para o WhatsApp. Na demonstração, o canal é simulado por um celular no front-end React (porta 5173), que envia cada mensagem à API Fastify (porta 3333). A API passa a mensagem por uma esteira de 8 camadas: a primeira camada que resolve responde e as seguintes são puladas. A IA (Claude Haiku 5.5) só atua na camada 7; as demais camadas usam regras e respostas aprovadas.
+
+Os dados são fictícios: 5 perfis (`ana`, `bruno`, `carla`, `diego` e `nao-cadastrado`), a base de conhecimento em `src/data/base.json` (16 itens, temas Vale Alimentação / Refeição e Plano de Saúde) e 9 temas em `src/data/temas.json`. Não há banco de dados: sessões, alertas, lacunas e o gasto do dia ficam em memória.
+
+### 2.2 Funcionalidade por camada
+
+| Camada | Comportamento observado no código |
+| --- | --- |
+| 1. Recepção e controle | Recusa mensagem vazia (só espaços), com mais de 500 caracteres ou acima de 10 mensagens no último minuto da sessão. Responde com orientação e não registra nada. |
+| 2. Identificação | Número não cadastrado é bloqueado. Para o cadastrado, a 1ª mensagem pede data de nascimento e 3 primeiros dígitos do CPF. A dúvida enviada antes da confirmação fica pendente e é respondida no mesmo balão da confirmação. Mensagem que não parece confirmação não consome tentativa. Na 3ª confirmação errada, a sessão é bloqueada e um alerta `identificacao` é registrado com os dígitos mascarados. |
+| 3. Atendimento humano ativo | Com a sessão em `com-atendente`, o bot não responde dúvidas. Só a 1ª mensagem depois da transferência recebe o aviso de encaminhamento; as seguintes voltam com `respostas: []`. Se o atendente já respondeu, nem o aviso aparece. Ofensa e burla geram alerta, mas a mensagem segue para o atendente. "encerrar atendimento" devolve a conversa ao bot. |
+| 4. Comandos e mensagens padrão | Saudação, agradecimento, frases de condução ("tenho outra dúvida"), ciência ("ok", "entendi"), pedido de atendente (transbordo), "sair" (apaga a sessão) e pedido de dado pessoal (salário, holerite, saldo de férias, banco de horas, descontos do mês). A resposta de dado pessoal só vale quando nenhum item da base passa do `LIMIAR_APROVADA`. |
+| 5. Filtro de segurança | Ofensa ou assédio (alerta `conduta`), burla (alerta `burla`) e fora de escopo (esportes, entretenimento, notícias, clima, política, receitas) sem alerta e sem lacuna. |
+| 6. Respostas aprovadas | Busca TF-IDF entre os itens liberados para o perfil. Com similaridade a partir de 0,55, devolve a resposta aprovada com uma abertura pelo nome. Item sensível faz transbordo. Pergunta com dados do próprio colaborador (números, datas, "eu entrei", "no meu caso") ou continuação da conversa passa para a camada 7. |
+| 7. Resposta gerada | Só roda com ao menos um item liberado, não sensível, com similaridade a partir de 0,25 (ou os itens da última resposta, quando a mensagem é continuação). Sem item, não chama o Claude. Envia até 4 trechos, o perfil resumido e as 4 últimas trocas. Descarta resposta com confiança abaixo de 0,5 ou com `itensUsados` vazio ou fora dos trechos enviados ("resposta sem base"). Quando o Claude classifica a mensagem como condução, fora de escopo ou dado pessoal, a resposta usa o texto fixo de `mensagens.ts`. Sem chave, usa o gerador roteirizado. |
+| 8. Sem certeza | Pergunta de conteúdo (3 palavras significativas ou mais) registra lacuna e oferece atendente. Na 2ª lacuna seguida, faz transbordo automático. Mensagem curta só pede mais detalhes. |
+
+### 2.3 Interação
+
+- Cada resposta do bot é um único balão, porque cada mensagem tem custo no WhatsApp. A confirmação de identidade e a resposta à dúvida pendente saem juntas.
+- O colaborador é tratado pelo primeiro nome; quando a resposta vai no balão da confirmação, o nome não se repete.
+- A busca é lexical: sinônimos sem palavras em comum não são reconhecidos. As `variacoes` da base compensam isso.
+- A conversa tem contexto: se a busca falha, ela é refeita juntando a pergunta anterior; mensagens como "nesse caso" e "como falei" reaproveitam os itens da última resposta.
+
+### 2.4 Identificação e sessão
+
+- O perfil é escolhido no simulador (equivale ao número de telefone no WhatsApp).
+- Formatos aceitos para a confirmação: `12/03/1990, 123`, `12/03/1990 123`, `12-03-1990 123` e `12031990 123`.
+- A sessão expira após 2 horas sem uso e guarda até 10 trocas. Mensagens de identificação entram no histórico como "(dados de identificação omitidos)".
+- `POST /api/chat/reiniciar` e o comando "sair" apagam a sessão.
+- O bloqueio e o limite por minuto valem por sessão, não por perfil (ver Riscos R-03).
+
+### 2.5 Transbordo
+
+O transbordo para o atendente acontece em quatro situações: pedido explícito (camada 4), item sensível (camada 6), duas lacunas seguidas (camada 8) e decisão do colaborador ao receber a oferta. Condução, ciência, fora de escopo e dado pessoal não contam para as duas lacunas seguidas nem zeram a contagem; uma resposta das camadas 6 ou 7 zera. Na demonstração, o atendente é simulado pela rota `POST /api/chat/atendente`.
+
+### 2.6 Mensagens
+
+Todos os textos fixos estão em `src/esteira/mensagens.ts`, com tom provisório até o documento de tom de voz do RH. O horário informado no transbordo é "de segunda a sexta, das 8h às 18h". A resposta de dado pessoal orienta a consultar o holerite no portal do RM ou falar com o Departamento Pessoal.
+
+### 2.7 Custos
+
+| Item | Valor de referência |
+| --- | --- |
+| Mensagem do WhatsApp (front-end) | R$ 0,035 por mensagem acima das 1.000 grátis |
+| Resposta com Claude Haiku 5.5 | Cerca de US$ 0,0006 |
+| Orçamento diário do Claude | US$ 0,50 (cerca de 800 respostas por dia) |
+| Camadas 1 a 6 e 8 | Sem custo de IA |
+
+A API calcula o custo real de cada chamada pelo `usage` da Anthropic e o devolve em `custo.llmUsd`. Ao atingir o orçamento diário, a camada 7 usa o roteirizado até a meia-noite de Brasília. Há ainda timeout de 15 s e limite de 20 chamadas por minuto, com o roteirizado como alternativa (*fallback*).
+
+### 2.8 Rotas da API
+
+| Método | Rota | Resumo |
+| --- | --- | --- |
+| GET | `/api/health` | Situação, modo da LLM, modelo, gasto do dia e orçamento |
+| GET | `/api/perfis` | Perfis sem dados de confirmação |
+| GET | `/api/base` | Itens (sem `observacao`) e temas; `?perfilId=` filtra pelo perfil |
+| GET | `/api/temas` | 9 temas em ordem, com situação |
+| POST | `/api/chat` | Processa a mensagem na esteira |
+| POST | `/api/chat/reiniciar` | Apaga uma sessão |
+| POST | `/api/chat/atendente` | Simula o atendente (responder ou encerrar) |
+| GET | `/api/alertas` | Alertas de identificação, conduta e burla, mais recentes primeiro |
+| GET | `/api/lacunas` | Perguntas sem resposta, mais recentes primeiro |
+
+Erros voltam como `{ "erro": "..." }` em português: 400 (entrada inválida), 404 (rota, perfil ou sessão inexistente), 409 (sessão fora do atendimento) e 413 (corpo acima de 10 KB).
+
+## 3. Achados da revisão estática
+
+| ID | Achado | Onde |
+| --- | --- | --- |
+| A-01 | A tabela de Endpoints do README não lista `GET /api/alertas` e `GET /api/lacunas`. | README, seção Endpoints |
+| A-02 | O Mapa da esteira do README não cita dado pessoal (camada 4), continuação da conversa, caso específico e restrição à base (camada 7). | README, seção Mapa da esteira |
+| A-03 | Nenhum item da base está marcado como `sensivel`; o transbordo por item sensível não pode ser exercitado com os dados atuais. | `src/data/base.json` |
+| A-04 | O bloqueio da identificação fica na sessão. Uma mensagem sem `sessaoId` cria sessão nova com 3 novas tentativas. | `sessoes.ts`, `camada2-identificacao.ts` |
+| A-05 | O back-end não tem CLAUDE.md; só o front-end tem. | raiz do repositório |
+| A-06 | O tipo do item no front-end (`src/api/client.ts`) ainda declara `observacao`, que a API não envia mais. | front-end |
+| A-07 | Mensagem vazia e acima de 500 caracteres retornam 200 com resposta da camada 1 em vez de 400. É comportamento projetado, mas precisa estar claro para quem integra. | `camada1-controle.ts` |
+
+## 4. Lacunas
+
+Perguntas que a documentação não responde. Cada uma precisa de um responsável no RH ou na TI antes de virar requisito testável.
+
+| ID | Lacuna | Responsável sugerido |
+| --- | --- | --- |
+| L-01 | O proporcional do VA no mês da admissão considera dias úteis ou dias corridos? | DP |
+| L-02 | Os 8% a 25% do plano de saúde são participação do colaborador ou subsídio da empresa? (itens `ps-esgo`, `ps-cen1` e `ps-nqc3` marcados "a validar") | RH, DP |
+| L-03 | Estagiário tem direito ao Vale Alimentação / Refeição? (todos os itens `va-*` marcados "a validar") | RH |
+| L-04 | Qual é o canal oficial para dados pessoais (holerite, saldo de férias, banco de horas)? O portal do RM é o caminho certo para todos os perfis? | DP, TI |
+| L-05 | Qual é o tom de voz oficial do assistente? | Pessoas e Cultura |
+| L-06 | Quais são os contatos de cada área para o transbordo e para as orientações? | Pessoas e Cultura |
+| L-07 | O horário de atendimento humano é mesmo de segunda a sexta, das 8h às 18h? Há plantão ou feriados? | DP |
+| L-08 | Por quanto tempo as conversas, alertas e lacunas devem ser guardados em produção (LGPD)? | Jurídico, TI |
+| L-09 | O bloqueio da identificação deve valer por número de telefone e por quanto tempo? Quem libera? | RH, Segurança da Informação |
+| L-10 | Qual é o tempo de resposta aceitável para o colaborador no WhatsApp? | Pessoas e Cultura, TI |
+| L-11 | Quem revisa as lacunas registradas e com que frequência a base é atualizada? | RH |
+| L-12 | Qual é o critério de aceite para a qualidade das respostas geradas (precisão mínima, amostra revisada)? | RH, TI |
+| L-13 | Quais assuntos são sensíveis e devem ir direto ao atendente (ex.: desligamento, assédio, saúde)? | RH, Jurídico |
+| L-14 | Os alertas de conduta e burla devem ser notificados a alguém em tempo real? | RH, Segurança da Informação |
+
+## 5. Riscos de produto
+
+Probabilidade (P) e impacto (I) em Alta, Média ou Baixa.
+
+| ID | Risco | P | I | Mitigação existente ou sugerida |
+| --- | --- | --- | --- | --- |
+| R-01 | Resposta errada com confiança alta (ex.: regra mal aplicada ao caso da pessoa) | Média | Alta | Restrição aos trechos da base, conferência de `itensUsados`, limiar 0,5, revisão manual por amostragem |
+| R-02 | Base desatualizada ou com regra ainda não validada pelo RH (L-01 a L-03) | Alta | Alta | Campo `observacao` "a validar", textos com "regra a confirmar com o RH" |
+| R-03 | Contorno do bloqueio de identificação abrindo nova sessão (A-04) | Média | Alta | Bloquear por perfil ou telefone em produção |
+| R-04 | Telefones desatualizados no RM levam um colaborador a ser recusado ou outra pessoa a usar o número | Média | Alta | Confirmação com nascimento e CPF; processo de atualização no DP |
+| R-05 | Exposição de dados pessoais (CPF, nascimento, dados de outro colaborador) | Baixa | Alta | Dados de confirmação fora das rotas e do prompt, histórico sem identificação, alertas mascarados |
+| R-06 | Burla do prompt (instruções para ignorar regras) | Média | Média | Filtro da camada 5, prompt restrito, IA só com trechos liberados |
+| R-07 | Indisponibilidade, lentidão ou mudança de preço da API da Anthropic | Média | Média | Timeout, limite por minuto, orçamento diário e fallback roteirizado |
+| R-08 | Mudança na política da Meta para o WhatsApp Business (preço por mensagem, regras para bots de IA) | Média | Alta | Uma mensagem por resposta; acompanhar a política antes da produção |
+| R-09 | Busca lexical não reconhece paráfrases e manda perguntas válidas para a camada 8 | Alta | Média | Boas `variacoes`; embeddings em produção |
+| R-10 | Excesso de transbordos sobrecarrega o DP | Média | Média | Condução, fora de escopo e dado pessoal não contam para o transbordo automático |
+| R-11 | Perda de sessões, alertas e lacunas ao reiniciar a API | Alta | Baixa (demonstração) | Aceito na demonstração; persistência em produção |
+| R-12 | Tom inadequado ou cumprimento repetido nas respostas geradas | Média | Baixa | Regras no prompt; revisão manual |
