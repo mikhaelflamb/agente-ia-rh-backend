@@ -1,6 +1,6 @@
 import { passaAprovada } from '../busca.js';
 import type { Camada } from '../contexto.js';
-import { ehCasoEspecifico } from '../conversa.js';
+import { CONTINUACAO, ehCasoEspecifico } from '../conversa.js';
 import { mensagens } from '../mensagens.js';
 
 // Camada 6: respostas aprovadas, pela similaridade do buscador configurado (TF-IDF ou embeddings, ver rag/buscador.ts).
@@ -23,8 +23,9 @@ export const camada6Aprovadas: Camada = async (contexto) => {
     };
   }
 
-  // Continuação ou caso concreto da pessoa: a camada 7 aplica a regra em vez da resposta pronta
-  if (contexto.rankingComContexto || ehCasoEspecifico(texto)) {
+  // Continuação ou caso concreto da pessoa: a camada 7 aplica a regra em vez da resposta pronta.
+  // Mensagem que depende da conversa ("e quanto custa isso?") nunca recebe resposta pronta, mesmo com score alto.
+  if (contexto.rankingComContexto || ehCasoEspecifico(texto) || CONTINUACAO.test(texto)) {
     contexto.principal = melhor.item;
     return null;
   }

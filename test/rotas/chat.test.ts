@@ -8,9 +8,10 @@ import { confirmacaoCerta, criarAppDeTeste, ids } from '../helpers/app.js';
 // - limite de 10 mensagens por minuto
 // - camada 2: número não cadastrado; 1ª mensagem pede confirmação; confirmação certa responde a dúvida pendente
 //   numa única mensagem; dúvida repetida não consome tentativa; 3 confirmações erradas → bloqueado + alerta
-// - camada 4: saudação, condução da conversa, pedido de atendente → transbordo, dado pessoal (salário) sem lacuna
+// - camada 4: saudação, condução da conversa, pedido de atendente → transbordo, dado pessoal (salário) sem lacuna;
+//   "quanto eu ganho de vale" e a política do banco de horas não são dado pessoal
 // - camada 5: fora de escopo sem lacuna; burla e ofensa com alerta
-// - camada 6: "qual o valor do vale?"
+// - camada 6: "qual o valor do vale?"; continuação explícita não recebe resposta pronta
 // - camada 7 roteirizada: caso específico da pessoa e continuação da conversa
 // - camada 8: vale transporte vira lacuna; transbordo automático só com lacunas seguidas
 
@@ -151,6 +152,18 @@ describe('POST /api/chat', () => {
       expect(await lacunas()).toEqual([]);
     });
 
+    it('pergunta sobre o benefício com "quanto eu ganho" não vira dado pessoal', async () => {
+      const saida = await perguntar('ana', 'quanto eu ganho de vale refeição por mês?');
+      expect(saida.camada).not.toBe(4);
+    });
+
+    it('banco de horas: o da pessoa é dado pessoal; a política vira lacuna', async () => {
+      expect((await perguntar('bruno', 'qual o saldo do meu banco de horas?')).camada).toBe(4);
+      const politica = await perguntar('carla', 'como funciona o banco de horas da empresa?');
+      expect(politica.camada).toBe(8);
+      expect((await lacunas())[0]).toMatchObject({ pergunta: 'como funciona o banco de horas da empresa?' });
+    });
+
     it('pergunta da base que cita o contracheque usa a resposta aprovada', async () => {
       const saida = await perguntar('bruno', 'O vale alimentação é descontado no contracheque?');
       expect(saida.camada).toBe(6);
@@ -178,6 +191,12 @@ describe('POST /api/chat', () => {
       expect(saida.camada).toBe(5);
       expect((await alertas())[0]).toMatchObject({ perfilId: 'ana', tipo: 'conduta' });
     });
+  });
+
+  it('continuação explícita não recebe resposta pronta, mesmo com score alto', async () => {
+    const saida = await perguntar('bruno', 'e quanto custa a segunda via do ticket?');
+    expect(saida.camada).toBe(7);
+    expect(ids(saida)).toContain('va-segunda-via');
   });
 
   it('camada 6: "qual o valor do vale?" usa a resposta aprovada', async () => {

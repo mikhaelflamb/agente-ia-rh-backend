@@ -44,7 +44,9 @@
       "qual o valor do vale?",
       "quanto cai no ticket",
       "quanto é o va por mes",
-      "da pra dividir o valor entre alimentacao e refeicao?"
+      "da pra dividir o valor entre alimentacao e refeicao?",
+      "quanto vem no vr por mes",
+      "qual o valor do vale refeicao"
     ],
     "respostaAprovada": "O valor integral do benefício é de R$ 1.222,00 por mês, e você pode dividir esse valor entre Alimentação e Refeição como preferir.",
     "publico": { "contratos": ["CLT", "PJ"] },
@@ -62,7 +64,9 @@
       "que dia cai o vale?",
       "quando o ticket é carregado",
       "o saldo do va entra quando",
-      "o vale do mes que vem cai quando?"
+      "o vale do mes que vem cai quando?",
+      "quando o vale é depositado",
+      "em que dia o vr é creditado"
     ],
     "respostaAprovada": "O crédito é feito todo dia 20, e o valor se refere ao mês seguinte.",
     "publico": { "contratos": ["CLT", "PJ"] },
@@ -80,7 +84,10 @@
       "se eu faltar perco o vale?",
       "atestado desconta do ticket",
       "quanto desconta do va por falta",
-      "levei suspensao, mexe no meu vale?"
+      "levei suspensao, mexe no meu vale?",
+      "faltei, perco quanto do vale?",
+      "falta desconta do vr?",
+      "quantos reais desconta do vale por dia de falta"
     ],
     "respostaAprovada": "Sim. Faltas, atestados, suspensões e declarações de comparecimento acima de meia jornada geram desconto de R$ 47,00 por dia no benefício.",
     "publico": { "contratos": ["CLT", "PJ"] },
@@ -98,7 +105,9 @@
       "acabei de entrar, quando chega meu cartao ticket?",
       "quanto tempo demora pra sair o cartao do vale",
       "onde pego o cartao do va",
-      "sou novo, como faco pra ter o vale"
+      "sou novo, como faco pra ter o vale",
+      "meu cartao do vr ainda nao chegou",
+      "quantos dias pro cartao do vale ficar pronto"
     ],
     "respostaAprovada": "O pedido do cartão é feito no dia da sua admissão, e ele fica disponível no DP, já com saldo, em cerca de 7 dias.",
     "publico": { "contratos": ["CLT", "PJ"] },
@@ -134,7 +143,9 @@
       "perdi meu cartao ticket, e agora?",
       "roubaram meu cartao do vale",
       "como tiro 2 via do va",
-      "quanto custa a segunda via do ticket"
+      "quanto custa a segunda via do ticket",
+      "quanto custa um cartao novo do vale",
+      "quanto tempo demora a segunda via do cartao"
     ],
     "respostaAprovada": "A segunda via é pedida por você mesmo, pelo app Ticket, pelo Portal do Usuário, pela Central (4004-2233 ou 0800-880-0404) ou pelo WhatsApp EVA no (51) 4002-4900. O custo médio é de R$ 8,00.",
     "publico": { "contratos": ["CLT", "PJ"] },
@@ -168,7 +179,9 @@
     "variacoes": [
       "tem desconto do vale no salario?",
       "o ticket desconta no holerite",
-      "pago alguma coisa pelo va no contracheque?"
+      "pago alguma coisa pelo va no contracheque?",
+      "o vale desconta no contra cheque?",
+      "a empresa cobra pelo vale alimentacao?"
     ],
     "respostaAprovada": "Não. Não há nenhum desconto no contracheque referente a esse benefício.",
     "publico": { "contratos": ["CLT", "PJ"] },
@@ -204,7 +217,13 @@
       "qual meu plano de saude?",
       "quanto custa o plano de saude",
       "meu convenio medico é enfermaria?",
-      "quanto desconta o plano do salario"
+      "quanto desconta o plano do salario",
+      "qual convenio eu tenho?",
+      "qual o meu convenio medico",
+      "que plano medico eu tenho",
+      "minha assistencia medica é qual?",
+      "qual a minha assistência médica",
+      "meu plano medico é regional?"
     ],
     "respostaAprovada": "O seu plano é o ESGO Regional GO Enfermaria, da Bradesco Seguros. A mensalidade é de R$ 384,71, e a participação do colaborador varia de 8% a 25%, conforme a faixa salarial (regra a confirmar com o RH).",
     "publico": { "niveis": ["auxiliar", "assistente", "encarregado", "lider"] },
@@ -222,7 +241,13 @@
       "qual meu plano de saude?",
       "quanto custa o plano de saude",
       "meu plano é nacional?",
-      "quanto desconta o plano do salario"
+      "quanto desconta o plano do salario",
+      "qual convenio eu tenho?",
+      "qual o meu convenio medico",
+      "que plano medico eu tenho",
+      "minha assistencia medica é qual?",
+      "qual a minha assistência médica",
+      "meu convenio é nacional ou regional?"
     ],
     "respostaAprovada": "O seu plano é o CEN1 Nacional Enfermaria, da Bradesco Seguros. A mensalidade é de R$ 430,68, e a participação do colaborador varia de 8% a 25%, conforme a faixa salarial (regra a confirmar com o RH).",
     "publico": { "niveis": ["analista", "coordenador"], "contratos": ["CLT"] },
@@ -240,7 +265,13 @@
       "qual meu plano de saude?",
       "quanto custa o plano de saude",
       "meu plano é apartamento?",
-      "quanto desconta o plano do salario"
+      "quanto desconta o plano do salario",
+      "qual convenio eu tenho?",
+      "qual o meu convenio medico",
+      "que plano medico eu tenho",
+      "minha assistencia medica é qual?",
+      "qual a minha assistência médica",
+      "meu convenio medico tem quarto individual?"
     ],
     "respostaAprovada": "O seu plano é o NQC3 Nacional Apartamento, da Bradesco Seguros. A mensalidade é de R$ 490,93, e a participação do colaborador é de 25% (regra a confirmar com o RH).",
     "publico": { "niveis": ["gerente", "coordenador"], "contratos": ["PJ"] },
@@ -258,7 +289,10 @@
       "qual meu plano de saude?",
       "sou estagiario, tenho convenio?",
       "jovem aprendiz tem plano medico",
-      "por que nao tenho plano de saude"
+      "por que nao tenho plano de saude",
+      "estagiario tem convenio medico?",
+      "estagiario tem assistencia medica?",
+      "por que eu nao tenho convenio"
     ],
     "respostaAprovada": "Estagiários e menores aprendizes não têm plano de saúde pela empresa.",
     "publico": { "contratos": ["estagio"] },
@@ -275,7 +309,9 @@
       "o convenio é de qual empresa?",
       "qual a operadora do plano",
       "o plano é bradesco?",
-      "qual seguradora do plano medico"
+      "qual seguradora do plano medico",
+      "qual a operadora da assistência médica",
+      "o convenio medico é de qual seguradora"
     ],
     "respostaAprovada": "A operadora do plano de saúde é a Bradesco Seguros.",
     "publico": {},

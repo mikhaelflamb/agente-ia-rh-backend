@@ -49,6 +49,19 @@ Atualizado no commit "RAG: memória da conversa e reescrita da pergunta". A cama
 
 Atualizado no commit "RAG: busca híbrida". `RETRIEVER=hibrido` combina TF-IDF e embeddings por Reciprocal Rank Fusion (k=60), com o filtro de perfil antes de cada busca. Camada 6 só com TF-IDF acima do limiar de aprovada e concordância dos embeddings; camada 7 com os 3 primeiros da fusão; camada 8 sem Claude só com os dois abaixo dos limiares. O padrão continua `tfidf`: o híbrido não atendeu os critérios de hit@3 (≥ 95%) e de barrar todas as perguntas sem resposta. A camada 7 também passou a tirar a saudação do começo das respostas na conversa já iniciada.
 
+### 2.3.3 Rodada final do RAG (busca congelada)
+
+Atualizado no commit "RAG: camada 6 conservadora e avaliação de ponta a ponta". O padrão passou a ser `RETRIEVER=hibrido`.
+- **Camada 6 conservadora:** no híbrido, mesmo 1º lugar nos dois buscadores; continuação explícita nunca recebe resposta pronta. Resultado: 0 respostas prontas erradas.
+- **Base:** 36 variações novas com sinônimos.
+- **Avaliação de ponta a ponta** com o Claude real (`npm run avaliar:ponta-a-ponta`): 15/15 sem resposta na camada 8, 18/20 com o item certo, cerca de US$ 0,005 por rodada.
+
+Achados da avaliação de ponta a ponta, corrigidos:
+- `LLM_MAX_TOKENS` 400 cortava respostas longas;
+- "quanto eu ganho de vale" e "como funciona o banco de horas" caíam na mensagem de dado pessoal.
+
+A busca fica congelada até o piloto.
+
 ### 2.4 Identificação e sessão
 
 - O perfil é escolhido no simulador (equivale ao número de telefone no WhatsApp).

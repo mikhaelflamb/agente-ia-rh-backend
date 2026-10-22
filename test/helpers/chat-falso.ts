@@ -30,6 +30,8 @@ export interface OpcoesChatFalso {
   texto?: Responder<string>;
   uso?: UsageMetadata;
   usoCurto?: UsageMetadata;
+  /** stop_reason da resposta estruturada (ex.: "max_tokens" para saída cortada) */
+  stopReason?: string;
 }
 
 export function criarChatFalso(opcoes: OpcoesChatFalso = {}) {
@@ -50,7 +52,12 @@ export function criarChatFalso(opcoes: OpcoesChatFalso = {}) {
         return {
           async invoke(mensagens, chamada) {
             const parsed = await resposta(mensagens, chamada ?? {});
-            return { raw: new AIMessage({ content: '', usage_metadata: opcoes.uso ?? USO }), parsed };
+            const raw = new AIMessage({
+              content: '',
+              usage_metadata: opcoes.uso ?? USO,
+              response_metadata: { stop_reason: opcoes.stopReason ?? 'tool_use' },
+            });
+            return { raw, parsed };
           },
         };
       },

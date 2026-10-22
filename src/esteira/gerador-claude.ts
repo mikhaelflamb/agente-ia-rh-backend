@@ -298,7 +298,13 @@ export class GeradorClaude implements GeradorResposta {
 
     const saida = saidaFerramenta.safeParse(parsed);
     if (!saida.success) {
-      this.registro.warn('[camada 7] Claude devolveu uma saída fora do formato; tratando como sem certeza');
+      // Saída cortada pelo max_tokens chega incompleta: o aviso diz a causa, para ajustar LLM_MAX_TOKENS
+      const cortada = (raw.response_metadata as { stop_reason?: string } | undefined)?.stop_reason === 'max_tokens';
+      this.registro.warn(
+        cortada
+          ? '[camada 7] Claude atingiu o max_tokens no meio da resposta; tratando como sem certeza (aumente LLM_MAX_TOKENS)'
+          : '[camada 7] Claude devolveu uma saída fora do formato; tratando como sem certeza',
+      );
       return { texto: '', confianca: 0, itensUsados: [], llm, custoUsd };
     }
 

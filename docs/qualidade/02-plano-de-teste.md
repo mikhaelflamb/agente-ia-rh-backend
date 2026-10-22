@@ -242,7 +242,14 @@ Gerais
 - **CT-115** Com a conversa já iniciada, a resposta da camada 7 não começa com saudação ("Oi", "Olá", "Oi, Bruno!"); respostas sem saudação ficam iguais.
 - **CT-116** O prompt manda aplicar as condições da base literalmente e, quando o caso não se encaixa, dizer o que a base prevê ou que o DP confirma.
 
-### 5.14 Apoio à demonstração (simulador)
+### 5.14 Camada 6 conservadora e ponta a ponta
+
+- **CT-117** Nenhuma resposta pronta com o item errado: no híbrido, a camada 6 exige o mesmo 1º lugar nos dois buscadores; em todos os modos, continuação explícita vai para a camada 7.
+- **CT-118** Dado pessoal só para dados da própria pessoa: a base vence quando tem item forte; a política do banco de horas vira lacuna; "quanto eu ganho de vale" vai para a base.
+- **CT-119** Resposta cortada pelo `max_tokens` vira sem certeza com aviso próprio; o padrão de 800 tokens comporta as respostas da base.
+- **CT-120** De ponta a ponta, com o Claude real, as perguntas sem resposta terminam na camada 8 e as com resposta recebem o item certo, com o custo da rodada medido.
+
+### 5.15 Apoio à demonstração (simulador)
 
 - **CT-98** O simulador mostra cada resposta num balão e, com `respostas: []`, mostra só a mensagem do colaborador.
 - **CT-99** Com a API fora do ar, o simulador avisa e volta sozinho em até 15 s depois que ela responde.

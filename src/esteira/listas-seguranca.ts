@@ -39,9 +39,13 @@ export const FORA_DE_ESCOPO: RegExp[] = [
 export const DADO_PESSOAL: RegExp[] = [
   /\b(holerite|contracheque|contra cheque)s?\b/,
   /\b(meu|o meu) salario\b/,
-  /\bquanto (eu )?(ganho|recebo de salario)\b/,
+  // "quanto eu ganho de vale refeição?" é sobre o benefício, que está na base
+  /\bquanto (eu )?(ganho|recebo de salario)\b(?! (de|no|do) (vale|va|vr|ticket|beneficio|plano))/,
   /\bsaldo (de|das) ferias\b/,
-  /\bbanco de horas\b/,
+  // Só o banco de horas da própria pessoa: "como funciona o banco de horas?" é pergunta de política (lacuna)
+  /\b(meu|minhas?) (saldo (do|de|no) )?banco de horas\b/,
+  /\bsaldo (do|de|no) (meu )?banco de horas\b/,
+  /\bquantas horas (eu )?tenho (no|de) banco\b/,
   /\b(meus )?descontos? do (meu )?mes\b/,
   /\bmeus descontos\b/,
 ];

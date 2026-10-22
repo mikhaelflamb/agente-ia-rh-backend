@@ -10,6 +10,7 @@ import { buscarPerfil, itens } from '../data/carregar.js';
 import { env } from '../env.js';
 import { criarGerador, type GeradorResposta } from '../esteira/gerador.js';
 import { passaAprovada, passaGerada } from '../esteira/busca.js';
+import { CONTINUACAO, ehCasoEspecifico } from '../esteira/conversa.js';
 import { normalizarTexto } from '../esteira/normalizar.js';
 import { criarBuscador, type Buscador, type ResultadoBusca } from '../rag/buscador.js';
 import { precisaReescrever, reescreverPergunta } from '../rag/reescrita.js';
@@ -128,7 +129,10 @@ async function avaliar(buscador: Buscador, rotulo: string = buscador.nome, gerad
     const hit1 = pergunta.esperado !== null && ids[0] === pergunta.esperado;
     const hit3 = pergunta.esperado !== null && ids.includes(pergunta.esperado);
     const abaixoDoLimiar = !relevante(buscador, top[0]);
-    const respostaPronta = aprovado(buscador, top[0]);
+    // Mesmas regras da camada 6: sem resposta pronta para caso específico, continuação ou busca com a pergunta anterior
+    const texto = normalizarTexto(pergunta.pergunta);
+    const respostaPronta =
+      aprovado(buscador, top[0]) && !usouAnterior && !ehCasoEspecifico(texto) && !CONTINUACAO.test(texto);
     const enviado = top.some((r) => r.item.id === pergunta.esperado && relevante(buscador, r));
     resultados.push({
       pergunta,
@@ -211,7 +215,7 @@ function detalhes(a: Avaliacao): string[] {
   const { aprovada, gerada } = a.buscador.limiares;
   linhas.push(
     a.buscador.nome === 'hibrido'
-      ? `Decisões: camada 6 com TF-IDF ≥ ${env.LIMIAR_APROVADA} e concordância dos embeddings (1º do TF-IDF entre os 3 primeiros); camada 8 só com TF-IDF < ${env.LIMIAR_GERADA} e embeddings < ${env.LIMIAR_GERADA_EMB}. Score: RRF normalizado (k=60).`
+      ? `Decisões: camada 6 com TF-IDF ≥ ${env.LIMIAR_APROVADA} e o mesmo 1º lugar nos embeddings, fora caso específico e continuação; camada 8 só com TF-IDF < ${env.LIMIAR_GERADA} e embeddings < ${env.LIMIAR_GERADA_EMB}. Score: RRF normalizado (k=60).`
       : `Limiares: aprovada ${aprovada}, geração ${gerada}.`,
     '',
   );

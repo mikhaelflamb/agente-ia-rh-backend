@@ -37,7 +37,7 @@ Todas são opcionais; sem o `.env`, a API sobe com os valores padrão e sem IA.
 | `NODE_ENV` | `development` | Em `production`, os logs saem em JSON em vez do formato legível |
 | `ANTHROPIC_API_KEY` | vazia | Chave da Anthropic. Com ela, a camada 7 usa o Claude; vazia, usa o roteirizado |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Modelo do Claude |
-| `LLM_MAX_TOKENS` | `400` | Máximo de tokens na resposta do Claude |
+| `LLM_MAX_TOKENS` | `800` | Máximo de tokens na resposta do Claude (teto; o custo segue os tokens gerados). Com 400, respostas longas eram cortadas no meio da saída estruturada |
 | `LLM_TIMEOUT_MS` | `15000` | Tempo máximo de espera pelo Claude; depois disso, usa o roteirizado |
 | `LLM_LIMITE_POR_MINUTO` | `20` | Máximo de chamadas ao Claude por minuto, por processo |
 | `LLM_PRECO_ENTRADA_USD_MTOK` | `0.10` | US$ por milhão de tokens de entrada (Haiku 5.5, conferido em 21/10/2026) |
@@ -48,7 +48,7 @@ Todas são opcionais; sem o `.env`, a API sobe com os valores padrão e sem IA.
 | `LIMIAR_APROVADA` | `0.55` | Similaridade mínima para a camada 6 devolver uma resposta aprovada |
 | `LIMIAR_GERADA` | `0.25` | Similaridade mínima para a camada 7 tentar gerar uma resposta |
 | `BLOQUEIO_MINUTOS` | `30` | Minutos de bloqueio do perfil depois de 3 confirmações erradas; depois disso, as tentativas zeram |
-| `RETRIEVER` | `tfidf` | Busca da esteira: `tfidf` (lexical), `embeddings` (semântica) ou `hibrido` (os dois, por Reciprocal Rank Fusion). Veja "Busca" abaixo |
+| `RETRIEVER` | `hibrido` | Busca da esteira: `hibrido` (TF-IDF + embeddings, por Reciprocal Rank Fusion), `tfidf` (lexical) ou `embeddings` (semântica). Veja "Busca" abaixo |
 | `EMBEDDINGS_MODELO` | `Xenova/multilingual-e5-small` | Modelo de embeddings local (Transformers.js), baixado para `.cache/` na primeira execução |
 | `LIMIAR_APROVADA_EMB` | `0.95` | Como `LIMIAR_APROVADA`, na escala dos embeddings |
 | `LIMIAR_GERADA_EMB` | `0.89` | Como `LIMIAR_GERADA`, na escala dos embeddings |
@@ -80,6 +80,7 @@ npm run test:cobertura   # cobertura: tabela no terminal e relatório HTML em co
 npm run test:rag         # testes do buscador por embeddings com o modelo real (baixa o modelo na 1ª vez)
 npm run avaliar:busca    # avaliação da busca (hit@1, hit@3, perguntas sem resposta); use RETRIEVER=embeddings para comparar
                          # -- --categoria continuacao --reescrita compara concatenação e reescrita (chama o Claude)
+npm run avaliar:ponta-a-ponta  # pipeline completo com o Claude real em 35 perguntas; mostra o custo (centavos) e pede confirmação
 ```
 
 - `npm test` sempre usa `RETRIEVER=tfidf` (rápido e sem download). O buscador por embeddings tem um teste com embeddings falsos em `test/buscador.test.ts` e o teste com o modelo real em `test/rag/`, só em `npm run test:rag`.
@@ -225,13 +226,15 @@ As camadas 4 a 8 usam a busca configurada em `RETRIEVER`, pela interface `Buscad
 
 | `RETRIEVER` | Como funciona | Limiares |
 | --- | --- | --- |
-| `tfidf` (padrão) | `BuscadorTfidf`: TF-IDF com cosseno sobre a pergunta principal e as variações (`src/esteira/busca.ts`) | `LIMIAR_APROVADA` e `LIMIAR_GERADA` |
+| `tfidf` | `BuscadorTfidf`: TF-IDF com cosseno sobre a pergunta principal e as variações (`src/esteira/busca.ts`) | `LIMIAR_APROVADA` e `LIMIAR_GERADA` |
 | `embeddings` | `BuscadorEmbeddings`: LangChain.js com `HuggingFaceTransformersEmbeddings` (modelo local, formato e5 com `query: ` e `passage: `) num `MemoryVectorStore`. Cada item vira um documento para a pergunta principal e um por variação (a resposta aprovada fica fora do índice); o resultado fica com o melhor score de cada item | `LIMIAR_APROVADA_EMB` e `LIMIAR_GERADA_EMB` |
-| `hibrido` | `BuscadorHibrido`: roda os dois e combina os rankings por Reciprocal Rank Fusion (k=60). Camada 6 só quando o TF-IDF passa de `LIMIAR_APROVADA` e o 1º dele está entre os 3 primeiros dos embeddings; camada 7 recebe os 3 primeiros da fusão e o Claude escolhe; camada 8 sem Claude só quando os dois ficam abaixo dos próprios limiares de geração | Os dos dois buscadores |
+| `hibrido` (padrão) | `BuscadorHibrido`: roda os dois e combina os rankings por Reciprocal Rank Fusion (k=60). Camada 6 só quando o TF-IDF passa de `LIMIAR_APROVADA` e o 1º dele é também o 1º dos embeddings; camada 7 recebe os 3 primeiros da fusão e o Claude escolhe; camada 8 sem Claude só quando os dois ficam abaixo dos próprios limiares de geração | Os dos dois buscadores |
 
-Com `embeddings` ou `hibrido`, a API indexa a base ao subir e registra o tempo no log (cerca de 3 s com o modelo em cache; na primeira vez, mais o download de cerca de 470 MB para `.cache/`).
+Com `embeddings` ou `hibrido` (o padrão), a API indexa a base ao subir e registra o tempo no log: cerca de 3 s com o modelo em cache. **Na primeira vez, ela baixa o modelo de cerca de 470 MB para `.cache/`**, então precisa de internet e de alguns minutos; rode `npm run dev` uma vez antes de uma demonstração. Sem internet e sem cache, use `RETRIEVER=tfidf`.
 
-**Por que o padrão é `tfidf`:** na avaliação com 88 perguntas (`docs/avaliacao/busca-hibrida.md`), o híbrido é o melhor no acerto no 1º lugar (83,6%) e leva o item certo à camada 7 em 91,8% das perguntas com resposta. Ainda assim, não passou nos critérios para virar padrão: hit@3 de 94,5% (meta 95%) e 10 de 15 perguntas sem resposta barradas (meta 15). Os embeddings sozinhos barram as 15, mas levam só 63% das perguntas com resposta à esteira.
+Em todos os modos, uma mensagem de continuação explícita ("e quanto…", "isso", "nesse caso", "como falei") nunca recebe resposta pronta: vai para a camada 7, como o caso específico.
+
+**Por que o padrão é `hibrido`:** na rodada final (`docs/avaliacao/busca-hibrida.md` e `docs/avaliacao/ponta-a-ponta.md`), o híbrido atendeu os três critérios: nenhuma resposta pronta com o item errado, item certo entregue ao Claude em 97,3% das perguntas com resposta e, de ponta a ponta com o Claude real, as 15 perguntas sem resposta terminando na camada 8. **A busca está congelada até o piloto:** melhorias vêm de conteúdo (variações no `base.json`), não de algoritmo.
 
 Instalação: o `.npmrc` usa `legacy-peer-deps`. O `@langchain/community` declara como dependência opcional o `@browserbasehq/stagehand`, que exige `zod` 3 e `dotenv` 16 (o projeto usa `zod` 4 e `dotenv` 18), e pede `@huggingface/transformers` 3 (o projeto usa o 4, que funciona com ele). Sem a opção, o `npm install` para no conflito. Não há como evitar instalando só subpacotes: o `HuggingFaceTransformersEmbeddings` só existe no `@langchain/community` (não há um `@langchain/huggingface`). Nada do stagehand é usado.
 

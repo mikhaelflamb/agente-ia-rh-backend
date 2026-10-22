@@ -22,7 +22,8 @@ const envSchema = z.object({
   ),
   ANTHROPIC_MODEL: z.string().min(1).default('claude-haiku-5-5'),
   // Limites da chamada ao Claude (camada 7)
-  LLM_MAX_TOKENS: z.coerce.number().int().positive().default(400),
+  // 800: respostas com telefones e canais passam de 400 tokens e a chamada da ferramenta era cortada (avaliação de ponta a ponta)
+  LLM_MAX_TOKENS: z.coerce.number().int().positive().default(800),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
   LLM_LIMITE_POR_MINUTO: z.coerce.number().int().positive().default(20),
   // US$ por milhão de tokens, só para calcular custo (Claude Haiku 5.5, conferidos em 21/10/2026)
@@ -36,7 +37,7 @@ const envSchema = z.object({
   LIMIAR_APROVADA: z.coerce.number().min(0).max(1).default(0.55),
   LIMIAR_GERADA: z.coerce.number().min(0).max(1).default(0.25),
   // Busca da esteira: tfidf (lexical), embeddings (semântica, LangChain + Transformers.js local) ou hibrido (os dois, por RRF)
-  RETRIEVER: z.enum(['tfidf', 'embeddings', 'hibrido']).default('tfidf'),
+  RETRIEVER: z.enum(['tfidf', 'embeddings', 'hibrido']).default('hibrido'),
   EMBEDDINGS_MODELO: z.string().min(1).default('Xenova/multilingual-e5-small'),
   // Limiares na escala dos embeddings (o cosseno do e5 fica entre 0,85 e 0,96), escolhidos pela avaliação da busca
   LIMIAR_APROVADA_EMB: z.coerce.number().min(0).max(1).default(0.95),
