@@ -385,6 +385,60 @@ describe('contexto da conversa e caso da pessoa', () => {
   });
 });
 
+describe('fora de escopo, dados pessoais e atendente silencioso', () => {
+  const COPA = 'Consegue me falar sobre o jogo do Brasil x Noruega na Copa do Mundo?';
+  const SALARIO = 'Você sabe informar o valor do meu salário?';
+
+  it('jogo da Copa cai na camada 5, sem lacuna', async () => {
+    const saida = await perguntar('bruno', COPA);
+    expect(saida.camada).toBe(5);
+    const lacunas = await listar<{ pergunta: string }>('/api/lacunas');
+    expect(lacunas.some((lacuna) => lacuna.pergunta === COPA)).toBe(false);
+  });
+
+  it('salário recebe a resposta de dado pessoal, sem lacuna', async () => {
+    const saida = await perguntar('bruno', SALARIO);
+    expect(saida.camada).toBe(4);
+    expect(saida.respostas[0]).toContain('portal do RM');
+    const lacunas = await listar<{ pergunta: string }>('/api/lacunas');
+    expect(lacunas.some((lacuna) => lacuna.pergunta === SALARIO)).toBe(false);
+  });
+
+  it('"quanto desconta o plano do salario" continua no plano de saúde', async () => {
+    expect(ids(await perguntar('bruno', 'quanto desconta o plano do salario'))).toEqual(['ps-cen1']);
+  });
+
+  it('fora de escopo e dado pessoal seguidos não disparam transbordo', async () => {
+    const sessaoId = await identificar('carla');
+    await enviar('carla', 'como funciona o vale transporte?', sessaoId);
+    expect((await enviar('carla', COPA, sessaoId)).transbordo).toBe(false);
+    expect((await enviar('carla', SALARIO, sessaoId)).transbordo).toBe(false);
+    expect((await enviar('carla', 'qual a previsão do tempo?', sessaoId)).estadoSessao).toBe('identificado');
+  });
+
+  it('no modo atendente, só a primeira mensagem recebe o aviso de encaminhamento', async () => {
+    const sessaoId = await identificar('bruno');
+    await enviar('bruno', 'quero falar com um atendente', sessaoId);
+    const primeira = await enviar('bruno', 'é sobre o meu vale', sessaoId);
+    expect(primeira.respostas).toHaveLength(1);
+    expect(primeira.respostas[0]).toContain('encaminhada');
+    const segunda = await enviar('bruno', 'alguém aí?', sessaoId);
+    expect(segunda.camada).toBe(3);
+    expect(segunda.respostas).toEqual([]);
+  });
+
+  it('depois de o atendente responder, o bot não manda o aviso', async () => {
+    const sessaoId = await identificar('ana');
+    await enviar('ana', 'quero falar com um atendente', sessaoId);
+    await app.inject({
+      method: 'POST',
+      url: '/api/chat/atendente',
+      payload: { sessaoId, acao: 'responder', mensagem: 'Olá, Ana!' },
+    });
+    expect((await enviar('ana', 'oi, tudo bem?', sessaoId)).respostas).toEqual([]);
+  });
+});
+
 describe('camada 8: sem certeza', () => {
   it('tema sem conteúdo registra lacuna', async () => {
     const saida = await perguntar('bruno', 'como funciona o vale transporte?');

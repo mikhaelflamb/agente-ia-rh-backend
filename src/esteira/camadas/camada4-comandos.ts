@@ -1,4 +1,6 @@
 import type { Camada } from '../contexto.js';
+import { TEMA_DADO_PESSOAL } from '../conversa.js';
+import { casaAlguma, DADO_PESSOAL } from '../listas-seguranca.js';
 import { mensagens } from '../mensagens.js';
 import { tokenizar } from '../normalizar.js';
 import { apagarSessao } from '../sessoes.js';
@@ -65,5 +67,7 @@ export const camada4Comandos: Camada = async ({ perfil, sessao, texto }) => {
   }
   if (ehCiente(texto)) return { respostas: [mensagens.ciente] };
   if (ehPedidoParaPerguntar(texto)) return { respostas: [mensagens.convidarDuvida(nome)] };
+  // Não vira lacuna nem conta para o transbordo: a resposta é sempre a mesma
+  if (casaAlguma(texto, DADO_PESSOAL)) return { respostas: [mensagens.dadoPessoal(nome)], tema: TEMA_DADO_PESSOAL };
   return null;
 };

@@ -1,7 +1,7 @@
 import { env } from '../../env.js';
 import type { ItemRelevante } from '../busca.js';
 import type { Camada, Contexto } from '../contexto.js';
-import { ehCurta, pareceContinuacao, TEMA_CONDUCAO } from '../conversa.js';
+import { ehCurta, pareceContinuacao, TEMAS_SEM_LACUNA } from '../conversa.js';
 
 /** Abaixo disso, a resposta gerada não é usada e a pergunta vai para a camada 8 */
 export const CONFIANCA_MINIMA = 0.5;
@@ -44,9 +44,9 @@ export const camada7Gerada: Camada = async (contexto) => {
   contexto.custoLlmUsd += gerada.custoUsd;
   if (gerada.confianca < CONFIANCA_MINIMA) return null;
 
-  // Condução da conversa não conta para o transbordo, nem para um lado nem para o outro
-  if (gerada.tema === TEMA_CONDUCAO) {
-    return { respostas: [gerada.texto], confianca: gerada.confianca, itensUsados: [], tema: TEMA_CONDUCAO };
+  // Condução, fora de escopo e dado pessoal não contam para o transbordo, nem para um lado nem para o outro
+  if (gerada.tema && TEMAS_SEM_LACUNA.has(gerada.tema)) {
+    return { respostas: [gerada.texto], confianca: gerada.confianca, itensUsados: [], tema: gerada.tema };
   }
 
   sessao.semCertezaSeguidas = 0;

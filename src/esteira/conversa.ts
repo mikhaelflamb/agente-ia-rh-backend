@@ -4,6 +4,11 @@ import { tokenizar } from './normalizar.js';
 
 /** Tema das respostas que só conduzem a conversa: não geram lacuna nem contam para o transbordo */
 export const TEMA_CONDUCAO = 'conducao';
+export const TEMA_FORA_DE_ESCOPO = 'fora-de-escopo';
+export const TEMA_DADO_PESSOAL = 'dado-pessoal';
+
+/** Temas que não geram lacuna e não contam para o transbordo */
+export const TEMAS_SEM_LACUNA = new Set([TEMA_CONDUCAO, TEMA_FORA_DE_ESCOPO, TEMA_DADO_PESSOAL]);
 
 const MAX_PALAVRAS_CURTA = 4;
 

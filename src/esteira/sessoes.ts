@@ -35,6 +35,8 @@ export interface Sessao {
   mensagensRecentes: number[];
   /** Respostas do atendente durante o transbordo */
   mensagensAtendente: MensagemAtendente[];
+  /** Já avisou que a mensagem foi encaminhada (ou o atendente já respondeu) neste transbordo */
+  avisoEncaminhamentoDado?: boolean;
   /** Tema e itens da última resposta resolvida nas camadas 6 ou 7, para entender continuações */
   ultimaResposta?: { tema: string; itensUsados: ItemBase[]; confianca: number };
 }

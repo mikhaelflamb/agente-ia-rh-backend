@@ -43,6 +43,8 @@ export const mensagens = {
   sair: (nome: string) => `Até logo, ${nome}! Quando precisar, é só mandar uma mensagem.`,
   convidarDuvida: (nome?: string) => (nome ? `Claro, ${nome}! Pode mandar a sua dúvida.` : 'Pode mandar a sua dúvida.'),
   ciente: 'Que bom! Se precisar de mais alguma coisa, é só escrever.',
+  dadoPessoal: (nome?: string) =>
+    comNome(nome, 'por enquanto eu não consigo acessar os seus dados individuais, como salário, holerite, saldo de férias ou banco de horas. Você pode consultar o seu holerite no portal do RM ou falar com o Departamento Pessoal.'),
 
   // Camada 5
   recusaConduta:

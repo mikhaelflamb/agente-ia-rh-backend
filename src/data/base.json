@@ -206,11 +206,12 @@
       "meu convenio medico é enfermaria?",
       "quanto desconta o plano do salario"
     ],
-    "respostaAprovada": "O seu plano é o ESGO Regional GO Enfermaria, da Bradesco Seguros. A mensalidade é de R$ 384,71, e o desconto em folha vai de 8% a 25%, conforme a faixa salarial.",
+    "respostaAprovada": "O seu plano é o ESGO Regional GO Enfermaria, da Bradesco Seguros. A mensalidade é de R$ 384,71, e a participação do colaborador varia de 8% a 25%, conforme a faixa salarial (regra a confirmar com o RH).",
     "publico": { "niveis": ["auxiliar", "assistente", "encarregado", "lider"] },
     "sensivel": false,
     "responsavelRevisao": "RH, Departamento Pessoal",
-    "revisadoEm": "2026-10-21"
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar se é participação do colaborador ou subsídio da empresa"
   },
   {
     "id": "ps-cen1",
@@ -223,11 +224,12 @@
       "meu plano é nacional?",
       "quanto desconta o plano do salario"
     ],
-    "respostaAprovada": "O seu plano é o CEN1 Nacional Enfermaria, da Bradesco Seguros. A mensalidade é de R$ 430,68, e o desconto em folha vai de 8% a 25%, conforme a faixa salarial.",
+    "respostaAprovada": "O seu plano é o CEN1 Nacional Enfermaria, da Bradesco Seguros. A mensalidade é de R$ 430,68, e a participação do colaborador varia de 8% a 25%, conforme a faixa salarial (regra a confirmar com o RH).",
     "publico": { "niveis": ["analista", "coordenador"], "contratos": ["CLT"] },
     "sensivel": false,
     "responsavelRevisao": "RH, Departamento Pessoal",
-    "revisadoEm": "2026-10-21"
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar se é participação do colaborador ou subsídio da empresa"
   },
   {
     "id": "ps-nqc3",
