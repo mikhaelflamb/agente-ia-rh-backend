@@ -57,6 +57,7 @@ const temaSchema = z.object({
   ordem: z.number().int().positive(),
   nome: z.string().min(1),
   situacao: z.enum(['piloto', 'a-preencher', 'aguarda-definicoes']),
+  termos: z.array(z.string().min(1)).optional(),
 });
 
 function validar<T>(arquivo: string, schema: z.ZodType<T>, dados: unknown): T {

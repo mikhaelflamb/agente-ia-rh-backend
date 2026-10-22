@@ -1,5 +1,5 @@
 import type { Camada } from '../contexto.js';
-import { TEMA_DADO_PESSOAL } from '../conversa.js';
+import { mencionaTema, TEMA_DADO_PESSOAL } from '../conversa.js';
 import { casaAlguma, DADO_PESSOAL } from '../listas-seguranca.js';
 import { mensagens } from '../mensagens.js';
 import { tokenizar } from '../normalizar.js';
@@ -15,7 +15,9 @@ const PEDIDO_PARA_PERGUNTAR = new RegExp(
   [
     /\b(posso|poderia|da pra|queria|quero|gostaria de) (te |lhe )?perguntar( (uma|outra|mais uma) coisa)?\b/,
     /\b(posso|poderia|da pra|queria|quero|gostaria de) (te |lhe )?(fazer|tirar) (uma|outra|mais uma) (pergunta|duvida)\b/,
+    /\b(posso|poderia|da pra|queria|quero|gostaria de|vou) (te |lhe )?(fazer|tirar|mandar)\b/,
     /\b(tenho|tem) (mais )?(uma|outra|mais uma) (duvida|pergunta|questao|coisa)\b/,
+    /\b(tenho|tem) (algumas|alguns|umas|uns|duas|tres|varias|mais) (duvidas|perguntas|questoes|coisas)\b/,
     /\b(so )?(outra|mais uma) (duvida|pergunta|questao|coisa)\b/,
     /\b(pode|poderia|consegue|conseguiria|queria que|gostaria que) (voce )?me ajud(ar|asse|e)\b/,
     /\bme ajud(a|e|ar|asse)\b/,
@@ -36,11 +38,24 @@ const ehCiente = (texto: string) => CIENTE.test(texto);
 // Palavras que podem sobrar em volta do pedido sem indicar um assunto
 const COMPLEMENTOS = new Set(['por', 'favor', 'pf', 'pfv', 'rapidinho', 'ola', 'oi', 'so', 'agora', 'aqui', 'sim']);
 
+// "Posso te perguntar algumas coisas importantes?": quantidade, o que vai perguntar e adjetivos, sem assunto
+const QUANTIDADES = new Set(['algumas', 'alguns', 'umas', 'uns', 'duas', 'dois', 'tres', 'varias', 'varios', 'poucas', 'mais']);
+const OBJETOS = new Set([
+  'coisa', 'coisas', 'coisinha', 'coisinhas', 'duvida', 'duvidas', 'duvidinha', 'pergunta', 'perguntas',
+  'perguntinha', 'questao', 'questoes', 'assunto', 'assuntos',
+]);
+const ADJETIVOS = new Set([
+  'importante', 'importantes', 'rapida', 'rapidas', 'rapidinha', 'rapidinhas', 'simples', 'urgente', 'urgentes',
+  'pessoal', 'pessoais', 'basica', 'basicas', 'pequena', 'pequenas', 'breve', 'breves',
+]);
+
 /** Pedido para perguntar sem tema: "posso perguntar sobre o vale?" segue para a busca */
 function ehPedidoParaPerguntar(texto: string): boolean {
   if (!texto.match(PEDIDO_PARA_PERGUNTAR)) return false;
   const resto = tokenizar(texto.replace(PEDIDO_PARA_PERGUNTAR, ' '));
-  return resto.every((token) => COMPLEMENTOS.has(token));
+  return resto.every(
+    (token) => COMPLEMENTOS.has(token) || QUANTIDADES.has(token) || OBJETOS.has(token) || ADJETIVOS.has(token),
+  );
 }
 
 /** Saudação, agradecimento ou condução da conversa: não é uma dúvida */
@@ -49,7 +64,7 @@ export function ehMensagemPadrao(texto: string): boolean {
 }
 
 // Camada 4: comandos e mensagens padrão
-export const camada4Comandos: Camada = async ({ perfil, sessao, texto, ranking, limiares }) => {
+export const camada4Comandos: Camada = async ({ perfil, sessao, texto }) => {
   if (!perfil.cadastrado) return null;
   const nome = perfil.primeiroNome;
 
@@ -68,11 +83,10 @@ export const camada4Comandos: Camada = async ({ perfil, sessao, texto, ranking, 
   if (ehCiente(texto)) return { respostas: [mensagens.ciente] };
   if (ehPedidoParaPerguntar(texto)) return { respostas: [mensagens.convidarDuvida(nome)] };
   // Não vira lacuna nem conta para o transbordo: a resposta é sempre a mesma.
-  // Se a base tem um item forte para a pergunta ("o vale é descontado no contracheque?"), ela vence.
-  // Usa a similaridade, não a regra da camada 6: no híbrido, a camada 6 é mais conservadora e não pode empurrar
-  // perguntas da base ("quanto eu ganho de vale refeição?") para a mensagem de dado pessoal.
-  const melhor = (await ranking())[0];
-  if (casaAlguma(texto, DADO_PESSOAL) && (melhor?.similaridade ?? 0) < limiares.aprovada) {
+  // Regra explícita, antes das camadas 6 e 7: a única exceção é a pergunta citar um tema da base
+  // ("o vale é descontado no contracheque?", "quanto desconta o plano do salário?"). Não usa similaridade:
+  // no híbrido, "qual o valor do meu salário?" tinha score máximo no item do valor do vale e recebia a resposta errada.
+  if (casaAlguma(texto, DADO_PESSOAL) && !mencionaTema(texto)) {
     return { respostas: [mensagens.dadoPessoal(nome)], tema: TEMA_DADO_PESSOAL };
   }
   return null;

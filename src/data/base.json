@@ -107,7 +107,11 @@
       "onde pego o cartao do va",
       "sou novo, como faco pra ter o vale",
       "meu cartao do vr ainda nao chegou",
-      "quantos dias pro cartao do vale ficar pronto"
+      "quantos dias pro cartao do vale ficar pronto",
+      "como recebo o vale",
+      "por onde recebo o ticket",
+      "onde pego o cartão",
+      "por onde o vale é pago"
     ],
     "respostaAprovada": "O pedido do cartão é feito no dia da sua admissão, e ele fica disponível no DP, já com saldo, em cerca de 7 dias.",
     "publico": { "contratos": ["CLT", "PJ"] },

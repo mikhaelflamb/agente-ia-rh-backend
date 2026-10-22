@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 | --- | --- |
-| Base | [02-plano-de-teste.md](02-plano-de-teste.md) (condições CT-01 a CT-120) |
+| Base | [02-plano-de-teste.md](02-plano-de-teste.md) (condições CT-01 a CT-126) |
 | Execução automatizada | `npm test` (todos) ou `npm run test:rotas` (rotas), no back-end |
 | Execução manual | Ambiente da seção 4 do Plano; reiniciar a API antes de cada bloco |
 | Data | 22/10/2026 |
@@ -51,7 +51,7 @@ Convenções:
 | ID | Resumo | Descrição | CT | Prioridade | Etapas e resultado esperado | Tipo | Referência |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | TC-017 | Saudação e agradecimento | Mensagens sociais respondidas sem busca | CT-22, CT-23 | Média | 1. Identificar Bruno e enviar "bom dia". Esperado: camada 4, texto com "Bruno".<br>2. Identificar Ana e enviar "obrigada!". Esperado: camada 4. | Automatizado | `rotas/chat.test.ts` › "saudação"; `rotas/chat-esteira.test.ts` › "agradecimento" |
-| TC-018 | Condução e ciência | Frases sem dúvida não viram lacuna | CT-24, CT-25 | Alta | 1. Identificar Bruno e enviar cada frase de condução ("tenho outra dúvida", "pode me ajudar?", "e agora?"). Esperado: camada 4, "Claro, Bruno! Pode mandar a sua dúvida.".<br>2. Identificar Ana e enviar "entendi", "ok", "Certo." e "beleza". Esperado: camada 4, "Que bom!".<br>3. Enviar "Queria tirar uma outra dúvida". Esperado: convite, camada 7, sem chamar a IA.<br>4. Consultar `/api/lacunas`. Esperado: nenhuma dessas frases. | Automatizado | `rotas/chat-esteira.test.ts` › describe "camada 4: condução da conversa" e "\"queria tirar uma outra dúvida\" logo no início convida, sem lacuna nem transbordo" |
+| TC-018 | Condução e ciência | Frases sem dúvida não viram lacuna | CT-24, CT-25 | Alta | 1. Identificar Bruno e enviar cada frase de condução ("tenho outra dúvida", "pode me ajudar?", "e agora?"). Esperado: camada 4, "Claro, Bruno! Pode mandar a sua dúvida.".<br>2. Identificar Ana e enviar "entendi", "ok", "Certo." e "beleza". Esperado: camada 4, "Que bom!".<br>3. Enviar "Queria tirar uma outra dúvida". Esperado: convite na camada 4 (antes, camada 7), sem chamar a IA.<br>4. Consultar `/api/lacunas`. Esperado: nenhuma dessas frases. | Automatizado | `rotas/chat-esteira.test.ts` › describe "camada 4: condução da conversa" e "\"queria tirar uma outra dúvida\" logo no início convida, sem lacuna nem transbordo" |
 | TC-019 | Pedido de atendente | Transbordo com horário | CT-26 | Alta | 1. Identificar Carla e enviar "quero falar com um atendente". Esperado: camada 4, `transbordo` true, `com-atendente`, texto com "8h às 18h". | Automatizado | `rotas/chat.test.ts` › "pedido de atendente faz transbordo"; `rotas/chat-esteira.test.ts` › "pedido de atendente faz transbordo e a sessão fica com o atendente até encerrar" |
 | TC-020 | Comando "sair" | Encerra a sessão | CT-27 | Média | 1. Identificar Bruno e enviar "sair". Esperado: camada 4.<br>2. Enviar "oi" com o mesmo `sessaoId`. Esperado: `sessaoId` novo, `aguardando-confirmacao`. | Automatizado | `rotas/chat-esteira.test.ts` › "\"sair\" encerra a sessão" |
 | TC-021 | Dado pessoal | Salário e afins recebem a orientação padrão | CT-28 | Alta | 1. Identificar Bruno e enviar "Você sabe informar o valor do meu salário?". Esperado: camada 4, texto com "portal do RM".<br>2. Consultar `/api/lacunas`. Esperado: vazia. | Automatizado | `rotas/chat.test.ts` › "dado pessoal (salário) recebe a resposta padrão, sem lacuna" |
@@ -81,7 +81,7 @@ Convenções:
 
 | ID | Resumo | Descrição | CT | Prioridade | Etapas e resultado esperado | Tipo | Referência |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| TC-033 | Continuação da conversa | Contexto da pergunta anterior | CT-44 | Alta | 1. Identificar Bruno e enviar "qual o valor do vale?". Esperado: camada 6.<br>2. Enviar "Queria tirar uma outra dúvida". Esperado: camada 7, convite.<br>3. Enviar "Entrei no dia 10. Quando vou receber o valor cheio?". Esperado: camada 7, va-admissao-valor.<br>4. Enviar "Como falei, eu entrei no dia 10. Neste caso, quanto eu receberia?". Esperado: camada 7, va-admissao-valor. | Automatizado | `rotas/chat-esteira.test.ts` › "a conversa do teste real não cai na camada 8 e aplica o item de admissão"; `rotas/chat.test.ts` › "continuação da conversa usa o item da pergunta anterior" |
+| TC-033 | Continuação da conversa | Contexto da pergunta anterior | CT-44 | Alta | 1. Identificar Bruno e enviar "qual o valor do vale?". Esperado: camada 6.<br>2. Enviar "Queria tirar uma outra dúvida". Esperado: convite na camada 4.<br>3. Enviar "Entrei no dia 10. Quando vou receber o valor cheio?". Esperado: camada 7, va-admissao-valor.<br>4. Enviar "Como falei, eu entrei no dia 10. Neste caso, quanto eu receberia?". Esperado: camada 7, va-admissao-valor. | Automatizado | `rotas/chat-esteira.test.ts` › "a conversa do teste real não cai na camada 8 e aplica o item de admissão"; `rotas/chat.test.ts` › "continuação da conversa usa o item da pergunta anterior" |
 | TC-034 | Sem item relevante, sem Claude | A IA não é chamada sem base | CT-45 | Alta | 1. No modo Claude (mock), identificar Bruno e enviar "como funciona o vale transporte intermunicipal?". Esperado: camada 8, mock chamado 0 vezes. | Automatizado | `rotas/chat-claude.test.ts` › "pergunta sem item relevante não chama o modelo"; `gerador-claude.test.ts` › "pergunta sem item relevante não chama o Claude e segue para a camada 8" |
 | TC-035 | Resposta sem base descartada | `itensUsados` vazio ou desconhecido | CT-46 | Alta | 1. Configurar o mock com `itensUsados` []. Enviar o caso de admissão. Esperado: camada 8, `llm.modo` "claude".<br>2. Configurar o mock com um id não enviado. Esperado: confiança 0 e aviso "resposta sem base" no log. | Automatizado | `rotas/chat-claude.test.ts` › "itensUsados vazio vai para a camada 8"; `gerador-claude.test.ts` › "itensUsados %s vira sem certeza (resposta sem base)" |
 | TC-036 | Retorno fora do formato | Saída inválida vira sem certeza | CT-47 | Média | 1. Configurar o mock com `confianca` 7 e sem `tema`. Esperado: confiança 0, custo contabilizado. | Automatizado | `gerador-claude.test.ts` › "retorno inválido vira sem certeza" |
@@ -184,6 +184,17 @@ Convenções:
 | TC-088 | Saída cortada pelo max_tokens | Aviso e sem certeza | CT-119 | Média | 1. Modelo falso com `stop_reason` "max_tokens" e saída vazia. Esperado: confiança 0 e aviso com "max_tokens". | Automatizado | `gerador-claude.test.ts` › "saída cortada pelo max_tokens vira sem certeza com aviso próprio" |
 | TC-089 | Avaliação de ponta a ponta | Pipeline completo com o Claude real | CT-120 | Alta | 1. Com chave, rodar `npm run avaliar:ponta-a-ponta`. Esperado: custo estimado na tela e pedido de confirmação; "n" cancela sem chamar o Claude.<br>2. Confirmar. Esperado: 15/15 sem resposta na camada 8, item certo nas com resposta, nenhuma camada 7 em fallback, custo de centavos registrado em `docs/avaliacao/ponta-a-ponta.md`. | Manual | manual (`docs/avaliacao/ponta-a-ponta.md`) |
 
+### 1.17 Correções do teste manual (perfil Bruno)
+
+| ID | Resumo | Descrição | CT | Prioridade | Etapas e resultado esperado | Tipo | Referência |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TC-090 | Dado pessoal nunca recebe item de benefício | Regra explícita antes das camadas 6 e 7 | CT-121 | Alta | 1. Identificar Bruno e enviar, uma por conversa: "Qual é o valor do meu salário?", "quanto eu ganho?", "meu salário cai quando?", "quanto vou receber de 13º?", "quando cai a minha PLR?", "posso pedir adiantamento salarial?". Esperado: camada 4, mensagem de dados individuais, sem "1.222,00", sem itens e sem lacuna.<br>2. Enviar "O vale alimentação é descontado no contracheque?" e "quanto desconta o plano do salario". Esperado: base (va-contracheque, ps-cen1).<br>3. Enviar "quanto eu ganho de vale refeição por mês?". Esperado: não é a camada 4; a busca põe va-valor em 1º. | Automatizado | `rotas/chat-teste-manual.test.ts` › describe "teste manual: dado pessoal antes das camadas 6 e 7" |
+| TC-091 | Trava de tema na camada 6 | Resposta pronta só com o tema na pergunta | CT-122 | Alta | 1. Camada 6 com va-valor em 1º (similaridade 1) e a pergunta "Qual é o valor do meu salário?". Esperado: sem resposta pronta, va-valor como item principal para a camada 7.<br>2. Mesma situação com "qual o valor do vale?". Esperado: resposta aprovada.<br>3. Termos por tema ("vr", "convenio medico", "valeu"). Esperado: conforme a tabela do teste. | Automatizado | `camada6-logs.test.ts` › describe "camada 6: trava de tema" |
+| TC-092 | Condução com permissão para perguntar | Sem lacuna e sem transbordo | CT-123 | Média | 1. Enviar "Posso te perguntar algumas coisas importantes?", "posso te fazer umas perguntas rápidas?", "tenho algumas dúvidas" e "queria tirar umas dúvidas simples". Esperado: camada 4, convite, sem lacuna, sem transbordo.<br>2. Enviar "posso te perguntar algumas coisas sobre o vale?". Esperado: não é a camada 4.<br>3. Entre uma lacuna e duas conduções. Esperado: só 1 lacuna. | Automatizado | `rotas/chat-teste-manual.test.ts` › describe "teste manual: condução da conversa" |
+| TC-093 | Regras novas do prompt | Contas, lista de benefícios, palavras da base, desconto | CT-124 | Média | 1. Conferir o prompt de sistema enviado. Esperado: as 4 regras novas.<br>2. Comportamento com o Claude real: incluir no TC-041 "quanto fica o vale somado com o plano?", "quais benefícios eu tenho?", "por onde recebo o vale?" e "o desconto do plano é quanto?". | Automatizado | `rotas/chat-claude.test.ts` › "o prompt traz as regras do teste manual (contas, lista de benefícios, palavras da base, desconto ambíguo)" |
+| TC-094 | Busca do cartão do vale | Item certo nos trechos | CT-125 | Média | 1. Buscar "por onde vou receber o vale?" no TF-IDF. Esperado: va-admissao-prazo em 1º, acima do limiar de geração.<br>2. No híbrido com o modelo real. Esperado: va-admissao-prazo entre os itens relevantes. | Automatizado | `rotas/chat-teste-manual.test.ts` › describe "teste manual: busca"; `rag/buscador-embeddings.test.ts` › "\"por onde vou receber o vale?\" envia o item do cartão (va-admissao-prazo) ao Claude" |
+| TC-095 | Log sem modo da LLM fora da camada 7 | Campos do log | CT-126 | Baixa | 1. Gerar os campos de uma resposta da camada 6. Esperado: `modoLlm` "nao-usada", sem tokens.<br>2. Camada 7. Esperado: modo e tokens; trecho com 40 caracteres. | Automatizado | `camada6-logs.test.ts` › describe "log do chat" |
+
 ## 2. Matriz de rastreabilidade CT × TC
 
 | CT | TC | CT | TC | CT | TC | CT | TC |
@@ -218,6 +229,8 @@ Convenções:
 | CT-109 | TC-077 | CT-110 | TC-078 | CT-111 | TC-079, TC-085 | CT-112 | TC-080, TC-085 |
 | CT-113 | TC-081, TC-085 | CT-114 | TC-082, TC-085 | CT-115 | TC-083 | CT-116 | TC-084 |
 | CT-117 | TC-086 | CT-118 | TC-087 | CT-119 | TC-088 | CT-120 | TC-089 |
+| CT-121 | TC-090, TC-089 | CT-122 | TC-091 | CT-123 | TC-092 | CT-124 | TC-093 |
+| CT-125 | TC-094 | CT-126 | TC-095 | | | | |
 
 ## 3. Condições sem caso de teste
 
@@ -227,9 +240,9 @@ Nenhuma. As duas condições apontadas na primeira versão (CT-16 sem caso e CT-
 
 | Item | Quantidade |
 | --- | --- |
-| Condições de teste | 120 |
-| Casos de teste | 89 |
-| Automatizados | 68 |
+| Condições de teste | 126 |
+| Casos de teste | 95 |
+| Automatizados | 74 |
 | Manuais | 21 |
-| Prioridade Alta | 54 |
+| Prioridade Alta | 56 |
 | Condições sem caso | 0 |

@@ -73,4 +73,6 @@ export interface Tema {
   ordem: number;
   nome: string;
   situacao: 'piloto' | 'a-preencher' | 'aguarda-definicoes';
+  /** Palavras que identificam o tema numa pergunta (sem acento, minúsculas): travam a camada 6 e a exceção de dado pessoal */
+  termos?: string[];
 }

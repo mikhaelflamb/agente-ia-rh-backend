@@ -62,6 +62,19 @@ Achados da avaliação de ponta a ponta, corrigidos:
 
 A busca fica congelada até o piloto.
 
+### 2.3.4 Correções do teste manual
+
+Atualizado no commit "Correções do teste manual: dado pessoal antes da camada 6 e regras do prompt".
+
+Problema grave: "Qual é o valor do meu salário?" recebia na camada 6 a resposta aprovada do valor do vale.
+- **Causa:** a regra de dado pessoal detectava a pergunta, mas cedia à base quando a similaridade era alta. No híbrido, o score normalizado é máximo sempre que os dois buscadores concordam no 1º lugar, mesmo em outro assunto. Foi uma regressão da troca da exceção para similaridade, feita na rodada anterior.
+- **Correção:** a exceção agora depende de a pergunta citar um tema da base (`temas.json` → `termos`). A camada 6 ganhou a mesma trava. A lista de dado pessoal passou a cobrir salário, 13º, PLR e adiantamento.
+
+Outras correções:
+- a condução reconhece pedidos de permissão com quantidade e adjetivos ("posso te perguntar algumas coisas importantes?");
+- o prompt tem 4 regras novas (contas entre valores de naturezas diferentes, lista de benefícios, palavras da base, desconto ambíguo);
+- `modoLlm` só aparece no log quando a camada 7 é usada.
+
 ### 2.4 Identificação e sessão
 
 - O perfil é escolhido no simulador (equivale ao número de telefone no WhatsApp).
@@ -159,3 +172,4 @@ Probabilidade (P) e impacto (I) em Alta, Média ou Baixa.
 | R-10 | Excesso de transbordos sobrecarrega o DP | Média | Média | Condução, fora de escopo e dado pessoal não contam para o transbordo automático |
 | R-11 | Perda de sessões, alertas e lacunas ao reiniciar a API | Alta | Baixa (demonstração) | Aceito na demonstração; persistência em produção |
 | R-12 | Tom inadequado ou cumprimento repetido nas respostas geradas | Média | Baixa | Regras no prompt; revisão manual |
+| R-13 | Pergunta de dado pessoal respondida com item de benefício (ex.: "Qual é o valor do meu salário?" recebendo o valor do vale). Ocorreu no teste manual de 22/10/2026 com o híbrido | Baixa | Alta | **Tratado** no commit "Correções do teste manual: dado pessoal antes da camada 6 e regras do prompt": regra explícita de dado pessoal antes das camadas 6 e 7, sem exceção por similaridade, e trava de tema na camada 6 |

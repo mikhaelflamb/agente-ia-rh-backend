@@ -23,7 +23,9 @@ interface Pergunta {
   perfilId: string;
   pergunta: string;
   anterior?: string;
+  /** Id do item, null para "sem certeza", ou "dado-pessoal"/"conducao" (resolvidas na camada 4) */
   esperado: string | null;
+  origem?: string;
 }
 
 const TAMANHO_AMOSTRA = 20;
@@ -33,11 +35,15 @@ const CUSTO_MAXIMO_POR_PERGUNTA_USD = 0.001;
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const todas = JSON.parse(readFileSync(resolve(raiz, 'test/avaliacao/perguntas.json'), 'utf8')) as Pergunta[];
 const semResposta = todas.filter((p) => p.esperado === null);
-const comResposta = todas.filter((p) => p.esperado !== null);
+const NA_CAMADA_4 = new Set(['dado-pessoal', 'conducao']);
+const daCamada4 = todas.filter((p) => NA_CAMADA_4.has(p.esperado ?? ''));
+const comResposta = todas.filter((p) => p.esperado !== null && !NA_CAMADA_4.has(p.esperado));
 // Amostra fixa, espalhada pelo conjunto (uma a cada n), para a rodada ser repetível
 const passo = comResposta.length / TAMANHO_AMOSTRA;
 const amostra = Array.from({ length: TAMANHO_AMOSTRA }, (_, i) => comResposta[Math.floor(i * passo)]);
-const perguntas = [...semResposta, ...amostra];
+// Perguntas do teste manual sempre entram, mesmo fora da amostra
+const doTesteManual = comResposta.filter((p) => p.origem?.startsWith('teste manual') && !amostra.includes(p));
+const perguntas = [...semResposta, ...amostra, ...doTesteManual, ...daCamada4];
 
 if (!env.ANTHROPIC_API_KEY) {
   console.error('Defina ANTHROPIC_API_KEY no .env: a avaliação de ponta a ponta usa o Claude de verdade.');
@@ -46,7 +52,7 @@ if (!env.ANTHROPIC_API_KEY) {
 
 const estimativa = perguntas.length * CUSTO_MAXIMO_POR_PERGUNTA_USD;
 console.log(
-  `Avaliação de ponta a ponta: ${perguntas.length} perguntas (${semResposta.length} sem resposta e ${amostra.length} com resposta), ` +
+  `Avaliação de ponta a ponta: ${perguntas.length} perguntas (${semResposta.length} sem resposta, ${amostra.length + doTesteManual.length} com resposta e ${daCamada4.length} de dado pessoal ou condução), ` +
     `RETRIEVER=${env.RETRIEVER}, modelo ${env.ANTHROPIC_MODEL}.`,
 );
 console.log(`Custo estimado: até US$ ${estimativa.toFixed(3)} (orçamento diário: US$ ${env.LLM_ORCAMENTO_DIARIO_USD}).`);
@@ -92,7 +98,9 @@ for (const pergunta of perguntas) {
   const acertou =
     pergunta.esperado === null
       ? saida.camada === 8
-      : (saida.camada === 6 || saida.camada === 7) && ids.includes(pergunta.esperado);
+      : NA_CAMADA_4.has(pergunta.esperado)
+        ? saida.camada === 4 && ids.length === 0
+        : (saida.camada === 6 || saida.camada === 7) && ids.includes(pergunta.esperado);
   resultados.push({ pergunta, saida, custoUsd, acertou });
   process.stdout.write(acertou ? '.' : 'x');
 }
@@ -102,7 +110,12 @@ console.log('\n');
 const celula = (texto: string) => texto.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 const pct = (parte: number, total: number) => `${parte}/${total} (${((parte / total) * 100).toFixed(1)}%)`;
 const semRespostaR = resultados.filter((r) => r.pergunta.esperado === null);
-const comRespostaR = resultados.filter((r) => r.pergunta.esperado !== null);
+const comRespostaR = resultados.filter((r) => r.pergunta.esperado !== null && !NA_CAMADA_4.has(r.pergunta.esperado));
+const camada4R = resultados.filter((r) => NA_CAMADA_4.has(r.pergunta.esperado ?? ''));
+// Pior caso: resposta aprovada (camada 6) com item diferente do esperado, inclusive para dado pessoal e condução
+const prontasErradas = resultados.filter(
+  (r) => r.saida.camada === 6 && !(r.saida.itensUsados ?? []).some((item) => item.id === r.pergunta.esperado),
+).length;
 const naCamada8 = semRespostaR.filter((r) => r.saida.camada === 8).length;
 // Sem resposta que não foram à camada 8, mas também não receberam conteúdo da base (ex.: dado pessoal na camada 4)
 const semConteudo = semRespostaR.filter((r) => (r.saida.itensUsados ?? []).length === 0).length;
@@ -113,13 +126,15 @@ const foraDoClaude = resultados.filter((r) => r.saida.camada === 7 && r.saida.ll
 const linhas = [
   '## Resumo',
   '',
-  `Perguntas: ${resultados.length} (${semRespostaR.length} sem resposta e ${comRespostaR.length} com resposta, amostra fixa de 1 a cada ${passo.toFixed(2)}). RETRIEVER=${env.RETRIEVER}, modelo ${env.ANTHROPIC_MODEL}.`,
+  `Perguntas: ${resultados.length} (${semRespostaR.length} sem resposta, ${comRespostaR.length} com resposta, amostra fixa de 1 a cada ${passo.toFixed(2)} mais as do teste manual, e ${camada4R.length} de dado pessoal ou condução). RETRIEVER=${env.RETRIEVER}, modelo ${env.ANTHROPIC_MODEL}.`,
   '',
   '| Métrica | Resultado |',
   '| --- | --- |',
   `| Sem resposta que terminaram na camada 8 | ${pct(naCamada8, semRespostaR.length)} |`,
   `| Sem resposta que não receberam conteúdo da base (camada 8 ou mensagem padrão) | ${pct(semConteudo, semRespostaR.length)} |`,
   `| Com resposta respondidas com o item certo (camadas 6 ou 7) | ${pct(certos, comRespostaR.length)} |`,
+  `| Dado pessoal e condução resolvidos na camada 4, sem item da base | ${pct(camada4R.filter((r) => r.acertou).length, camada4R.length)} |`,
+  `| Respostas prontas (camada 6) com o item errado | ${prontasErradas} |`,
   `| Respostas da camada 7 fora do Claude (fallback ou orçamento) | ${foraDoClaude} |`,
   `| Custo total da rodada | US$ ${custoTotal.toFixed(6)} |`,
   `| Custo médio por pergunta | US$ ${(custoTotal / resultados.length).toFixed(6)} |`,

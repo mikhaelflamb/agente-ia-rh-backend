@@ -322,7 +322,8 @@ describe('contexto da conversa e caso da pessoa', () => {
     expect((await enviar('bruno', 'qual o valor do vale?', sessaoId)).camada).toBe(6);
 
     const convite = await enviar('bruno', OUTRA_DUVIDA, sessaoId);
-    expect(convite.camada).toBe(7);
+    // Reconhecida na camada 4 desde a ampliação da condução (antes, na camada 7, com o mesmo convite)
+    expect(convite.camada).toBe(4);
     expect(convite.respostas[0]).toBe('Claro, Bruno! Pode mandar a sua dúvida.');
 
     const entrei = await enviar('bruno', ENTREI, sessaoId);
@@ -337,7 +338,7 @@ describe('contexto da conversa e caso da pessoa', () => {
   it('"queria tirar uma outra dúvida" logo no início convida, sem lacuna nem transbordo', async () => {
     const sessaoId = await identificar('carla');
     const saida = await enviar('carla', OUTRA_DUVIDA, sessaoId);
-    expect(saida.camada).toBe(7);
+    expect(saida.camada).toBe(4);
     expect(saida.transbordo).toBe(false);
     await enviar('carla', 'como funciona o vale transporte?', sessaoId);
     expect((await enviar('carla', OUTRA_DUVIDA, sessaoId)).transbordo).toBe(false);

@@ -10,7 +10,7 @@ import { buscarPerfil, itens } from '../data/carregar.js';
 import { env } from '../env.js';
 import { criarGerador, type GeradorResposta } from '../esteira/gerador.js';
 import { passaAprovada, passaGerada } from '../esteira/busca.js';
-import { CONTINUACAO, ehCasoEspecifico } from '../esteira/conversa.js';
+import { CONTINUACAO, ehCasoEspecifico, mencionaTema } from '../esteira/conversa.js';
 import { normalizarTexto } from '../esteira/normalizar.js';
 import { criarBuscador, type Buscador, type ResultadoBusca } from '../rag/buscador.js';
 import { precisaReescrever, reescreverPergunta } from '../rag/reescrita.js';
@@ -67,9 +67,13 @@ const argumento = (nome: string) => {
 };
 const categoriaFiltro = argumento('--categoria');
 const comReescrita = process.argv.includes('--reescrita');
-const perguntas = (JSON.parse(readFileSync(resolve(raiz, 'test/avaliacao/perguntas.json'), 'utf8')) as Pergunta[]).filter(
+/** Esperados que a camada 4 resolve antes da busca: ficam fora desta avaliação (ver avaliar:ponta-a-ponta) */
+const TRATADAS_ANTES_DA_BUSCA = new Set(['dado-pessoal', 'conducao']);
+const todasAsPerguntas = (JSON.parse(readFileSync(resolve(raiz, 'test/avaliacao/perguntas.json'), 'utf8')) as Pergunta[]).filter(
   (p) => !categoriaFiltro || p.categoria === categoriaFiltro,
 );
+const perguntas = todasAsPerguntas.filter((p) => !TRATADAS_ANTES_DA_BUSCA.has(p.esperado ?? ''));
+const tratadasAntes = todasAsPerguntas.length - perguntas.length;
 
 /** Mesmas decisões da esteira: no híbrido, as marcações do buscador; nos outros, o score contra os limiares */
 const comoItem = (r?: ResultadoBusca) => r && { item: r.item, similaridade: r.score, aprovado: r.aprovado, relevante: r.relevante };
@@ -132,7 +136,11 @@ async function avaliar(buscador: Buscador, rotulo: string = buscador.nome, gerad
     // Mesmas regras da camada 6: sem resposta pronta para caso específico, continuação ou busca com a pergunta anterior
     const texto = normalizarTexto(pergunta.pergunta);
     const respostaPronta =
-      aprovado(buscador, top[0]) && !usouAnterior && !ehCasoEspecifico(texto) && !CONTINUACAO.test(texto);
+      aprovado(buscador, top[0]) &&
+      !usouAnterior &&
+      !ehCasoEspecifico(texto) &&
+      !CONTINUACAO.test(texto) &&
+      mencionaTema(texto, top[0]?.item.tema);
     const enviado = top.some((r) => r.item.id === pergunta.esperado && relevante(buscador, r));
     resultados.push({
       pergunta,
@@ -316,7 +324,8 @@ if (comReescrita) {
 } else {
   avaliacaoPrincipal = await avaliar(principal);
   linhas.push(
-    `Perguntas: ${perguntas.length} (${avaliacaoPrincipal.comResposta.length} com resposta na base, ${avaliacaoPrincipal.semResposta.length} sem resposta).`,
+    `Perguntas: ${perguntas.length} (${avaliacaoPrincipal.comResposta.length} com resposta na base, ${avaliacaoPrincipal.semResposta.length} sem resposta). ` +
+      `Fora desta avaliação: ${tratadasAntes} de dado pessoal ou condução, que a camada 4 resolve antes da busca (ver avaliar:ponta-a-ponta).`,
     '',
   );
 }

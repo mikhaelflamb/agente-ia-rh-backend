@@ -69,7 +69,7 @@ npm run teste:claude # teste manual com o Claude de verdade (gasta centavos)
 
 Ao subir, a API registra um resumo com a porta, o modo da LLM, o modelo, o orçamento diário e a quantidade de itens e perfis. Ctrl+C encerra o servidor de forma limpa.
 
-Cada mensagem do chat gera uma linha de log com o perfil, a camada, o modo da LLM, os tokens, o custo e a duração. O texto do colaborador aparece só até os 40 primeiros caracteres; dados de confirmação e a chave nunca vão para o log.
+Cada mensagem do chat gera uma linha de log com o perfil, a camada, o custo e a duração. O modo da LLM e os tokens só aparecem quando a camada 7 foi usada; nas outras camadas, `modoLlm` é `nao-usada`. O texto do colaborador aparece só até os 40 primeiros caracteres; dados de confirmação e a chave nunca vão para o log.
 
 ## Testes
 
@@ -244,7 +244,7 @@ Todos os arquivos são validados ao subir; se algo estiver fora do formato, a AP
 
 - **`src/data/base.json`:** perguntas e respostas aprovadas. Cada item tem `id` único, `tema` (igual ao nome em `temas.json`), `perguntaPrincipal`, `variacoes` (como o colaborador escreveria no WhatsApp; ajudam muito a busca), `respostaAprovada`, `publico` (contratos, níveis, áreas e unidades que podem receber o item; campo ausente vale para todos), `sensivel` (`true` faz transbordo em vez de responder), `responsavelRevisao`, `revisadoEm` e `observacao` opcional.
 - **`src/data/perfis.json`:** perfis de demonstração. Mantenha sempre `"ficticio": true` e nunca use dados reais.
-- **`src/data/temas.json`:** ordem e situação dos temas (`piloto`, `a-preencher` ou `aguarda-definicoes`).
+- **`src/data/temas.json`:** ordem e situação dos temas (`piloto`, `a-preencher` ou `aguarda-definicoes`). Os temas com conteúdo têm `termos` (sem acento, minúsculas: "vale", "ticket", "plano", "convenio"…). A camada 6 só dá resposta pronta quando a pergunta cita um termo do tema do item, e a regra de dado pessoal só cede à base quando a pergunta cita um termo de algum tema. Ao incluir um tema novo na base, cadastre os termos dele.
 - **`src/esteira/mensagens.ts`:** todos os textos fixos do bot. Quando o RH enviar o documento de tom de voz, a troca é feita só neste arquivo.
 
 ## Limitações conhecidas

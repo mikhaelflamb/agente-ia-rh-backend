@@ -4,7 +4,7 @@ import { buscarPerfil } from '../data/carregar.js';
 import { ErroHttp, validar } from '../erros.js';
 import { desbloquearPerfil } from '../esteira/controle-perfil.js';
 import { mensagens } from '../esteira/mensagens.js';
-import { PerfilNaoEncontrado, processarMensagem } from '../esteira/pipeline.js';
+import { PerfilNaoEncontrado, processarMensagem, type SaidaChat } from '../esteira/pipeline.js';
 import { listarAlertas, listarLacunas } from '../esteira/registros.js';
 import { apagarSessao, obterSessao } from '../esteira/sessoes.js';
 
@@ -26,6 +26,29 @@ const entradaAtendente = z.discriminatedUnion('acao', [
 /** Caracteres da mensagem do colaborador que podem ir para o log */
 const TRECHO_NO_LOG = 40;
 
+/**
+ * Linha de log de cada mensagem. O modo da LLM e os tokens só aparecem quando a camada 7 foi usada;
+ * nas outras camadas, modoLlm é "nao-usada" (antes saía o modo configurado, o que parecia uso do Claude).
+ */
+export function camposDoLog(perfilId: string, mensagem: string, saida: SaidaChat, duracaoMs: number) {
+  const usouCamada7 = saida.camada === 7;
+  const { llm } = saida;
+  return {
+    perfilId,
+    trecho: mensagem.slice(0, TRECHO_NO_LOG),
+    camada: saida.camada,
+    modoLlm: usouCamada7 ? llm.modo : 'nao-usada',
+    ...(usouCamada7 && {
+      tokensEntrada: llm.tokensEntrada,
+      tokensSaida: llm.tokensSaida,
+      tokensCacheLeitura: llm.tokensCacheLeitura,
+      tokensCacheEscrita: llm.tokensCacheEscrita,
+    }),
+    custoUsd: saida.custo.llmUsd,
+    duracaoMs,
+  };
+}
+
 // Rotas do simulador de chat (esteira de camadas)
 export const chatRoutes: FastifyPluginAsync = async (app) => {
   app.post('/chat', async (request) => {
@@ -33,20 +56,8 @@ export const chatRoutes: FastifyPluginAsync = async (app) => {
     const inicio = performance.now();
     try {
       const saida = await processarMensagem(entrada);
-      const { llm } = saida;
       request.log.info(
-        {
-          perfilId: entrada.perfilId,
-          trecho: entrada.mensagem.slice(0, TRECHO_NO_LOG),
-          camada: saida.camada,
-          modoLlm: llm.modo,
-          tokensEntrada: llm.tokensEntrada,
-          tokensSaida: llm.tokensSaida,
-          tokensCacheLeitura: llm.tokensCacheLeitura,
-          tokensCacheEscrita: llm.tokensCacheEscrita,
-          custoUsd: saida.custo.llmUsd,
-          duracaoMs: Math.round(performance.now() - inicio),
-        },
+        camposDoLog(entrada.perfilId, entrada.mensagem, saida, Math.round(performance.now() - inicio)),
         'mensagem do chat',
       );
       return saida;

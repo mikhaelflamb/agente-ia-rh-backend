@@ -1,6 +1,6 @@
 import { passaAprovada } from '../busca.js';
 import type { Camada } from '../contexto.js';
-import { CONTINUACAO, ehCasoEspecifico } from '../conversa.js';
+import { CONTINUACAO, ehCasoEspecifico, mencionaTema } from '../conversa.js';
 import { mensagens } from '../mensagens.js';
 
 // Camada 6: respostas aprovadas, pela similaridade do buscador configurado (TF-IDF ou embeddings, ver rag/buscador.ts).
@@ -10,6 +10,13 @@ export const camada6Aprovadas: Camada = async (contexto) => {
 
   const melhor = (await ranking())[0];
   if (!melhor || !passaAprovada(melhor, limiares)) return null;
+
+  // Trava: só há resposta pronta se a pergunta cita o tema do item ("vale", "plano", "ticket"... em temas.json).
+  // Sem tema, a pergunta pode ser de outro assunto com palavras parecidas: a camada 7 decide com o Claude.
+  if (!mencionaTema(texto, melhor.item.tema)) {
+    contexto.principal = melhor.item;
+    return null;
+  }
 
   const nome = semNome ? undefined : perfil.primeiroNome;
   if (melhor.item.sensivel) {
