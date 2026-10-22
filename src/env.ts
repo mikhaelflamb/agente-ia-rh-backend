@@ -35,6 +35,8 @@ const envSchema = z.object({
   // Limiares de similaridade da esteira (camadas 6 e 7)
   LIMIAR_APROVADA: z.coerce.number().min(0).max(1).default(0.55),
   LIMIAR_GERADA: z.coerce.number().min(0).max(1).default(0.25),
+  // Minutos de bloqueio do perfil depois de 3 confirmações erradas
+  BLOQUEIO_MINUTOS: z.coerce.number().positive().default(30),
   NODE_ENV: z.string().default('development'),
 });
 

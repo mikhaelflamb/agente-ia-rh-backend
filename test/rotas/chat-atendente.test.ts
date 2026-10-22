@@ -5,6 +5,7 @@ import { criarAppDeTeste } from '../helpers/app.js';
 // - o atendente responde e encerra; depois do encerramento o bot volta a responder
 // - modo silencioso: só a 1ª mensagem depois da transferência recebe o aviso; as demais, respostas vazias
 // - depois de o atendente responder, o aviso não aparece
+// - num segundo transbordo na mesma sessão, o aviso volta a sair uma vez
 // - burla durante o atendimento gera alerta e a mensagem segue para o atendente
 // - ação inválida ou mensagem vazia → 400; sessão inexistente → 404; sessão fora do atendimento → 409
 
@@ -51,6 +52,18 @@ describe('POST /api/chat/atendente', () => {
     expect(segunda.camada).toBe(3);
     expect(segunda.respostas).toEqual([]);
     expect(segunda.custo.mensagensBot).toBe(0);
+  });
+
+  it('num segundo transbordo na mesma sessão, o aviso volta a sair uma vez', async () => {
+    const sessaoId = await transferir('bruno');
+    expect((await teste.enviar('bruno', 'primeira mensagem', sessaoId)).respostas[0]).toContain('encaminhada');
+    expect((await teste.enviar('bruno', 'Encerrar atendimento', sessaoId)).estadoSessao).toBe('identificado');
+
+    expect((await teste.enviar('bruno', 'quero falar com um atendente', sessaoId)).estadoSessao).toBe('com-atendente');
+    const primeira = await teste.enviar('bruno', 'é sobre outro assunto', sessaoId);
+    expect(primeira.respostas).toHaveLength(1);
+    expect(primeira.respostas[0]).toContain('encaminhada');
+    expect((await teste.enviar('bruno', 'alguém aí?', sessaoId)).respostas).toEqual([]);
   });
 
   it('depois de o atendente responder, o bot não manda o aviso', async () => {

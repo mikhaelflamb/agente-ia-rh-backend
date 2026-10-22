@@ -120,7 +120,7 @@ describe('camadas 3 e 4: atendente e comandos', () => {
     expect((await perguntar('ana', 'obrigada!')).camada).toBe(4);
   });
 
-  it('pedido de atendente faz transbordo, e a sessão fica com o atendente até encerrar', async () => {
+  it('pedido de atendente faz transbordo e a sessão fica com o atendente até encerrar', async () => {
     const sessaoId = await identificar('carla');
     const saida = await enviar('carla', 'quero falar com um atendente', sessaoId);
     expect(saida.camada).toBe(4);

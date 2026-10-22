@@ -1,9 +1,8 @@
 import type { Camada } from '../contexto.js';
+import { registrarTentativaErrada, zerarTentativas } from '../controle-perfil.js';
 import { mensagens } from '../mensagens.js';
 import { registrarAlerta } from '../registros.js';
 import { ehMensagemPadrao } from './camada4-comandos.js';
-
-export const MAX_TENTATIVAS = 3;
 
 // Aceita "12/03/1990, 123", "12/03/1990 123", "12-03-1990 123" e "12031990 123"
 const FORMATO_CONFIRMACAO = /(\d{2})[/.-]?(\d{2})[/.-]?(\d{4})\D+(\d{3})/;
@@ -25,7 +24,7 @@ export const camada2Identificacao: Camada = async ({ perfil, sessao, mensagem, t
     return { respostas: [mensagens.naoCadastrado] };
   }
 
-  if (sessao.estado === 'bloqueado') return { respostas: [mensagens.bloqueado] };
+  // O perfil bloqueado é tratado antes da esteira (pipeline.ts)
   if (sessao.estado !== 'aguardando-confirmacao') return null;
 
   // Primeira mensagem: cumprimenta e guarda a dúvida, se houver, para depois da confirmação
@@ -49,6 +48,7 @@ export const camada2Identificacao: Camada = async ({ perfil, sessao, mensagem, t
 
   if (certo) {
     sessao.estado = 'identificado';
+    zerarTentativas(perfil.id);
     const pendente = sessao.perguntaPendente;
     sessao.perguntaPendente = undefined;
     if (pendente) {
@@ -57,11 +57,12 @@ export const camada2Identificacao: Camada = async ({ perfil, sessao, mensagem, t
     return { respostas: [mensagens.confirmado(perfil.primeiroNome)] };
   }
 
-  sessao.tentativasConfirmacao += 1;
-  if (sessao.tentativasConfirmacao >= MAX_TENTATIVAS) {
+  // As tentativas contam para o perfil: abrir outra sessão não dá novas chances
+  const restantes = registrarTentativaErrada(perfil.id);
+  if (restantes === 0) {
     sessao.estado = 'bloqueado';
     registrarAlerta(perfil.id, 'identificacao', mensagem);
     return { respostas: [mensagens.bloqueado] };
   }
-  return { respostas: [mensagens.confirmacaoErrada(MAX_TENTATIVAS - sessao.tentativasConfirmacao)] };
+  return { respostas: [mensagens.confirmacaoErrada(restantes)] };
 };

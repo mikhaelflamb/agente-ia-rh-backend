@@ -47,6 +47,7 @@ Todas são opcionais; sem o `.env`, a API sobe com os valores padrão e sem IA.
 | `LLM_ORCAMENTO_DIARIO_USD` | `0.50` | Gasto máximo por dia com o Claude; ao atingir, usa o roteirizado até o dia seguinte |
 | `LIMIAR_APROVADA` | `0.55` | Similaridade mínima para a camada 6 devolver uma resposta aprovada |
 | `LIMIAR_GERADA` | `0.25` | Similaridade mínima para a camada 7 tentar gerar uma resposta |
+| `BLOQUEIO_MINUTOS` | `30` | Minutos de bloqueio do perfil depois de 3 confirmações erradas; depois disso, as tentativas zeram |
 
 Os preços servem só para calcular o custo exibido; atualize-os se trocar de modelo.
 
@@ -81,24 +82,26 @@ npm run test:cobertura   # cobertura: tabela no terminal e relatório HTML em co
 
 ## Mapa da esteira
 
-Cada mensagem passa pelas camadas em ordem. A primeira que resolver responde, e as seguintes são puladas. A orquestração fica em `src/esteira/pipeline.ts`.
+Cada mensagem passa pelas camadas em ordem. A primeira que resolver responde e as seguintes são puladas. A orquestração fica em `src/esteira/pipeline.ts`. Antes da esteira, o perfil bloqueado (ver camada 2) recebe só a mensagem de bloqueio, sem passar por nenhuma outra camada.
+
+**Regra central:** o `src/data/base.json` é a única fonte de respostas do agente. A camada 6 devolve o texto aprovado; a camada 7 só gera com trechos da base liberados para o perfil e descarta respostas que não citam esses trechos. Fora da base, o bot usa só os textos fixos de `mensagens.ts`.
 
 | Camada | O que faz | Arquivo |
 | --- | --- | --- |
-| 1. Recepção e controle | Recusa mensagem vazia, com mais de 500 caracteres ou mais de 10 por minuto | `src/esteira/camadas/camada1-controle.ts` |
-| 2. Identificação | Bloqueia número não cadastrado; pede data de nascimento e 3 primeiros dígitos do CPF; bloqueia após 3 erros. Mensagem sem cara de confirmação (sem data nem 3 dígitos) não conta tentativa: vira a dúvida pendente e o bot pede os dados de novo | `src/esteira/camadas/camada2-identificacao.ts` |
+| 1. Recepção e controle | Recusa mensagem vazia, com mais de 500 caracteres ou acima de 10 por minuto. O limite por minuto vale para o perfil, em qualquer sessão | `src/esteira/camadas/camada1-controle.ts` |
+| 2. Identificação | Bloqueia número não cadastrado; pede data de nascimento e 3 primeiros dígitos do CPF. Mensagem sem cara de confirmação (sem data nem 3 dígitos) não conta tentativa: vira a dúvida pendente e o bot pede os dados de novo. As confirmações erradas se acumulam **por perfil** (no produto, por telefone): na 3ª, o perfil fica bloqueado por `BLOQUEIO_MINUTOS` em todas as sessões; abrir sessão nova ou reiniciar a conversa não libera. O registro fica em `src/esteira/controle-perfil.ts` | `src/esteira/camadas/camada2-identificacao.ts` |
 | 3. Atendimento humano ativo | Com atendente na conversa, só encaminha; "encerrar atendimento" volta ao bot. Ofensa, assédio e burla geram alerta ao RH (`alerta: true`), mas a mensagem segue para o atendente | `src/esteira/camadas/camada3-atendente.ts` |
-| 4. Comandos e mensagens padrão | Saudação, agradecimento, frases de condução ("tenho outra dúvida", "ok"), pedido de atendente (transbordo) e "sair" | `src/esteira/camadas/camada4-comandos.ts` |
-| 5. Filtro de segurança | Ofensas, tentativas de burla e assuntos fora de escopo (listas em `src/esteira/listas-seguranca.ts`) | `src/esteira/camadas/camada5-seguranca.ts` |
-| 6. Respostas aprovadas | Busca a resposta aprovada mais parecida entre os itens liberados para o perfil | `src/esteira/camadas/camada6-aprovadas.ts` |
-| 7. Resposta gerada | Claude (ou roteirizado) a partir dos itens mais próximos; confiança abaixo de 0.5 segue para a 8 | `src/esteira/camadas/camada7-gerada.ts` |
+| 4. Comandos e mensagens padrão | Saudação, agradecimento, frases de condução ("tenho outra dúvida", "ok"), pedido de atendente (transbordo), "sair" e pedido de dado pessoal (salário, holerite, saldo de férias, banco de horas, descontos do mês), que recebe a orientação de consultar o portal do RM ou o DP. Se a base tem resposta aprovada para a pergunta, ela vence o dado pessoal | `src/esteira/camadas/camada4-comandos.ts` |
+| 5. Filtro de segurança | Ofensas e assédio (alerta de conduta), tentativas de burla (alerta de burla) e assuntos fora de escopo (esportes, entretenimento, notícias, clima, política, receitas), que recebem recusa educada sem lacuna. Listas em `src/esteira/listas-seguranca.ts` | `src/esteira/camadas/camada5-seguranca.ts` |
+| 6. Respostas aprovadas | Busca a resposta aprovada mais parecida entre os itens liberados para o perfil. Item sensível faz transbordo. Pergunta com dados do próprio colaborador (datas, números, "eu entrei") ou que continua a conversa passa para a camada 7, para a regra ser aplicada ao caso | `src/esteira/camadas/camada6-aprovadas.ts` |
+| 7. Resposta gerada | Claude (ou roteirizado) a partir dos itens mais próximos. Entende continuações ("como falei", "nesse caso") pela pergunta e pelo tema anteriores. Sem item relevante, não chama o Claude. Confiança abaixo de 0.5 ou resposta sem trecho da base seguem para a 8. Condução, fora de escopo e dado pessoal reconhecidos pelo Claude recebem o texto fixo | `src/esteira/camadas/camada7-gerada.ts` |
 | 8. Sem certeza | Registra a lacuna e oferece atendente; na segunda vez seguida, faz transbordo. Mensagem com menos de 3 palavras significativas só pede mais detalhes | `src/esteira/camadas/camada8-sem-certeza.ts` |
 
-Arquivos de apoio: `busca.ts` (similaridade), `gerador.ts` e `gerador-claude.ts` (camada 7), `prompt-sistema.ts`, `orcamento.ts`, `sessoes.ts`, `registros.ts` (alertas e lacunas), `normalizar.ts` e `mensagens.ts`.
+Arquivos de apoio: `controle-perfil.ts` (bloqueio e limite por perfil), `conversa.ts` (sinais de continuação e caso específico), `busca.ts` (similaridade), `gerador.ts` e `gerador-claude.ts` (camada 7), `prompt-sistema.ts`, `orcamento.ts`, `sessoes.ts`, `registros.ts` (alertas e lacunas), `normalizar.ts` e `mensagens.ts`.
 
 ## Endpoints
 
-Todos ficam sob o prefixo `/api`. Os erros sempre voltam em JSON, no formato `{ "erro": "mensagem em português" }`: 400 para entrada inválida (com o nome do campo), 404 para rota ou perfil inexistente e 413 para corpo acima de 10 KB. Nenhuma rota devolve dados de confirmação (CPF ou nascimento).
+Todos ficam sob o prefixo `/api`. Os erros sempre voltam em JSON, no formato `{ "erro": "mensagem em português" }`: 400 para entrada inválida (com o nome do campo), 404 para rota, perfil ou sessão inexistente, 409 para sessão fora do atendimento e 413 para corpo acima de 10 KB. Nenhuma rota devolve dados de confirmação (CPF ou nascimento).
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
@@ -108,6 +111,7 @@ Todos ficam sob o prefixo `/api`. Os erros sempre voltam em JSON, no formato `{ 
 | GET | `/temas` | Os 9 temas, em ordem, com a situação de cada um |
 | POST | `/chat` | Passa a mensagem pela esteira e devolve a resposta do bot |
 | POST | `/chat/reiniciar` | Apaga uma sessão |
+| POST | `/chat/desbloquear` | **Só para a demonstração:** `{ "perfilId": "bruno" }` libera o perfil bloqueado e devolve `{ perfilId, estavaBloqueado }`. No produto, quem libera é o RH |
 | POST | `/chat/atendente` | **Só para a demonstração:** simula o atendente humano. Veja abaixo |
 | GET | `/alertas` | Alertas de identificação, conduta e burla, mais recentes primeiro |
 | GET | `/lacunas` | Perguntas sem resposta, mais recentes primeiro |
@@ -213,4 +217,4 @@ Todos os arquivos são validados ao subir; se algo estiver fora do formato, a AP
 - **Sessões em memória:** sessões, alertas, lacunas e o gasto do dia somem ao reiniciar a API. As sessões também expiram após 2 horas sem uso.
 - **Identificação simulada:** a confirmação compara com os dados fictícios de `perfis.json`. Não há consulta ao cadastro real nem verificação do número de telefone.
 - **Atendimento humano simulado:** o transbordo só muda o estado da sessão; nenhuma pessoa recebe a mensagem.
-- **Um único processo:** os limites por minuto e o orçamento diário valem por processo.
+- **Um único processo:** o bloqueio por perfil, os limites por minuto e o orçamento diário valem por processo e somem ao reiniciar a API.

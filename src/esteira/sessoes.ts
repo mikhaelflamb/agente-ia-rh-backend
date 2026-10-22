@@ -21,7 +21,6 @@ export interface Sessao {
   id: string;
   perfilId: string;
   estado: EstadoSessao;
-  tentativasConfirmacao: number;
   semCertezaSeguidas: number;
   /** Últimas 10 trocas */
   historico: Troca[];
@@ -31,8 +30,6 @@ export interface Sessao {
   confirmacaoPedida: boolean;
   /** Dúvida enviada antes da identificação, respondida logo depois dela */
   perguntaPendente?: string;
-  /** Horários das mensagens do último minuto (controle de excesso) */
-  mensagensRecentes: number[];
   /** Respostas do atendente durante o transbordo */
   mensagensAtendente: MensagemAtendente[];
   /** Já avisou que a mensagem foi encaminhada (ou o atendente já respondeu) neste transbordo */
@@ -67,13 +64,11 @@ export function obterOuCriarSessao(perfilId: string, sessaoId?: string): Sessao 
     id: randomUUID(),
     perfilId,
     estado: 'aguardando-confirmacao',
-    tentativasConfirmacao: 0,
     semCertezaSeguidas: 0,
     historico: [],
     criadaEm: agora,
     ultimoUso: agora,
     confirmacaoPedida: false,
-    mensagensRecentes: [],
     mensagensAtendente: [],
   };
   sessoes.set(nova.id, nova);

@@ -200,6 +200,7 @@ describe('camada 7 restrita à base', () => {
       mensagem,
       texto: normalizarTexto(mensagem),
       semNome: false,
+      mensagensNoMinuto: 1,
       gerador,
       ranking: () => ranquear(mensagem, itensParaPerfil(bruno, itens)),
       rankingComContexto: false,

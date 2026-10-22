@@ -12,7 +12,9 @@ import { camada6Aprovadas } from './camadas/camada6-aprovadas.js';
 import { camada7Gerada } from './camadas/camada7-gerada.js';
 import { camada8SemCerteza } from './camadas/camada8-sem-certeza.js';
 import type { Camada, Contexto, Resultado } from './contexto.js';
+import { estaBloqueado, registrarMensagem } from './controle-perfil.js';
 import { criarGerador, type GeradorResposta, type InfoLlm } from './gerador.js';
+import { mensagens } from './mensagens.js';
 import { normalizarTexto } from './normalizar.js';
 import { obterOuCriarSessao, registrarTroca, type EstadoSessao, type Sessao } from './sessoes.js';
 
@@ -49,7 +51,6 @@ export interface SaidaChat {
 
 export class PerfilNaoEncontrado extends Error {}
 
-const JANELA_MS = 60 * 1000;
 const MENSAGEM_OMITIDA = '(dados de identificação omitidos)';
 
 // Claude quando houver ANTHROPIC_API_KEY; senão, o roteirizado
@@ -68,7 +69,29 @@ interface Rodada {
   custoLlmUsd: number;
 }
 
-async function rodarCamadas(perfil: Perfil, sessao: Sessao, mensagem: string, semNome = false): Promise<Rodada> {
+async function rodarCamadas(
+  perfil: Perfil,
+  sessao: Sessao,
+  mensagem: string,
+  mensagensNoMinuto: number,
+  semNome = false,
+): Promise<Rodada> {
+  // Perfil bloqueado (em qualquer sessão): a camada 2 responde e nenhuma outra roda
+  if (perfil.cadastrado && estaBloqueado(perfil.id)) {
+    sessao.estado = 'bloqueado';
+    const trilha = CAMADAS.map(({ nome }, indice): PassoTrilha => ({
+      camada: indice + 1,
+      nome,
+      resultado: indice === 1 ? 'resolveu' : 'pulou',
+    }));
+    return { resultado: { respostas: [mensagens.bloqueado] }, camada: 2, trilha, custoLlmUsd: 0 };
+  }
+  // O bloqueio venceu ou foi liberado: a sessão volta a pedir a confirmação
+  if (perfil.cadastrado && sessao.estado === 'bloqueado') {
+    sessao.estado = 'aguardando-confirmacao';
+    sessao.confirmacaoPedida = false;
+  }
+
   let ranking: ItemRelevante[] | undefined;
   const itensPerfil = itensParaPerfil(perfil, todosItens);
   const contexto: Contexto = {
@@ -77,6 +100,7 @@ async function rodarCamadas(perfil: Perfil, sessao: Sessao, mensagem: string, se
     mensagem,
     texto: normalizarTexto(mensagem),
     semNome,
+    mensagensNoMinuto,
     gerador,
     ranking: () => (ranking ??= buscarComContexto()),
     rankingComContexto: false,
@@ -137,10 +161,10 @@ export async function processarMensagem(entrada: {
   if (!perfil) throw new PerfilNaoEncontrado(`Perfil "${entrada.perfilId}" não encontrado.`);
 
   const sessao = obterOuCriarSessao(perfil.id, entrada.sessaoId);
-  const agora = Date.now();
-  sessao.mensagensRecentes = [...sessao.mensagensRecentes.filter((t) => agora - t < JANELA_MS), agora];
+  // O limite por minuto vale para o perfil: trocar de sessão não zera a contagem
+  const mensagensNoMinuto = registrarMensagem(perfil.id);
 
-  let rodada = await rodarCamadas(perfil, sessao, entrada.mensagem);
+  let rodada = await rodarCamadas(perfil, sessao, entrada.mensagem, mensagensNoMinuto);
   const eraIdentificacao = rodada.camada === 2;
   let respostas = rodada.resultado.respostas;
   let llm = rodada.llm;
@@ -149,7 +173,7 @@ export async function processarMensagem(entrada: {
   // Dúvida guardada antes da identificação: responde logo depois da confirmação
   const pendente = rodada.resultado.reprocessar;
   if (pendente) {
-    rodada = await rodarCamadas(perfil, sessao, pendente, true);
+    rodada = await rodarCamadas(perfil, sessao, pendente, mensagensNoMinuto, true);
     // A confirmação vai no mesmo balão da resposta: cada balão é uma mensagem cobrada no WhatsApp
     const [primeira, ...demais] = rodada.resultado.respostas;
     respostas = [`${respostas[0]} ${primeira}`, ...demais];
