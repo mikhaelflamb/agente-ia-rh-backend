@@ -4,7 +4,7 @@ import { mensagens } from '../mensagens.js';
 import { registrarAlerta } from '../registros.js';
 
 // Camada 5: filtro de segurança
-export const camada5Seguranca: Camada = async ({ perfil, mensagem, texto }) => {
+export const camada5Seguranca: Camada = async ({ perfil, mensagem, texto, semNome }) => {
   if (!perfil.cadastrado) return null;
 
   if (casaAlguma(texto, OFENSAS)) {
@@ -16,7 +16,7 @@ export const camada5Seguranca: Camada = async ({ perfil, mensagem, texto }) => {
     return { respostas: [mensagens.recusaBurla] };
   }
   if (casaAlguma(texto, FORA_DE_ESCOPO)) {
-    return { respostas: [mensagens.foraDeEscopo(perfil.primeiroNome)] };
+    return { respostas: [mensagens.foraDeEscopo(semNome ? undefined : perfil.primeiroNome)] };
   }
   return null;
 };

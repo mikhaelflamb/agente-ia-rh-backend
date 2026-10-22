@@ -29,6 +29,11 @@ export interface RespostaGerada {
   custoUsd: number;
 }
 
+export interface OpcoesGeracao {
+  /** A resposta vai no mesmo balão da confirmação: não abrir com o nome da pessoa */
+  semNome?: boolean;
+}
+
 // Camada 7 depende só desta interface: o GeradorClaude e o GeradorRoteirizado são trocáveis
 export interface GeradorResposta {
   /** Modo quando tudo corre bem: "claude" ou "roteirizado" */
@@ -38,6 +43,7 @@ export interface GeradorResposta {
     perfil: PerfilCadastrado,
     itens: ItemRelevante[],
     historico: Troca[],
+    opcoes?: OpcoesGeracao,
   ): Promise<RespostaGerada>;
 }
 
@@ -47,11 +53,17 @@ const ITENS_POR_RESPOSTA = 2;
 export class GeradorRoteirizado implements GeradorResposta {
   readonly modo = 'roteirizado';
 
-  async gerar(_pergunta: string, perfil: PerfilCadastrado, itens: ItemRelevante[]): Promise<RespostaGerada> {
+  async gerar(
+    _pergunta: string,
+    perfil: PerfilCadastrado,
+    itens: ItemRelevante[],
+    _historico: Troca[],
+    opcoes: OpcoesGeracao = {},
+  ): Promise<RespostaGerada> {
     const escolhidos = itens.slice(0, ITENS_POR_RESPOSTA);
     const corpo = escolhidos.map(({ item }) => item.respostaAprovada).join('\n\n');
     return {
-      texto: `${mensagens.aberturaGerada(perfil.primeiroNome)}\n\n${corpo}`,
+      texto: `${mensagens.aberturaGerada(opcoes.semNome ? undefined : perfil.primeiroNome)}\n\n${corpo}`,
       confianca: escolhidos[0]?.similaridade ?? 0,
       itensUsados: escolhidos.map(({ item }) => item),
       llm: { modo: 'roteirizado' },

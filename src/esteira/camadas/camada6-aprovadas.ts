@@ -4,13 +4,13 @@ import { mensagens } from '../mensagens.js';
 
 // Camada 6: respostas aprovadas, por similaridade lexical (TF-IDF, ver busca.ts).
 // Em produção, a similaridade viria de embeddings semânticos.
-export const camada6Aprovadas: Camada = async ({ perfil, sessao, ranking }) => {
+export const camada6Aprovadas: Camada = async ({ perfil, sessao, ranking, semNome }) => {
   if (!perfil.cadastrado) return null;
 
   const melhor = ranking()[0];
   if (!melhor || melhor.similaridade < env.LIMIAR_APROVADA) return null;
 
-  const nome = perfil.primeiroNome;
+  const nome = semNome ? undefined : perfil.primeiroNome;
   if (melhor.item.sensivel) {
     sessao.estado = 'com-atendente';
     sessao.semCertezaSeguidas = 0;
@@ -23,9 +23,9 @@ export const camada6Aprovadas: Camada = async ({ perfil, sessao, ranking }) => {
   }
 
   sessao.semCertezaSeguidas = 0;
-  const abertura = mensagens.aberturas[sessao.historico.length % mensagens.aberturas.length](nome);
+  const abertura = nome && mensagens.aberturas[sessao.historico.length % mensagens.aberturas.length](nome);
   return {
-    respostas: [`${abertura} ${melhor.item.respostaAprovada}`],
+    respostas: [abertura ? `${abertura} ${melhor.item.respostaAprovada}` : melhor.item.respostaAprovada],
     confianca: melhor.similaridade,
     itensUsados: [melhor.item],
   };

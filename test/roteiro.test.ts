@@ -108,10 +108,13 @@ describe('camada 2: identificação', () => {
     const { sessaoId } = await enviar('bruno', 'qual o valor do vale?');
     const saida = await enviar('bruno', CONFIRMACOES.bruno, sessaoId);
     expect(saida.estadoSessao).toBe('identificado');
-    expect(saida.respostas).toHaveLength(2);
+    expect(saida.respostas).toHaveLength(1);
+    expect(saida.respostas[0]).toMatch(/^Obrigado, Bruno! Dados confirmados\. [^B]/);
+    expect(saida.respostas[0].match(/Bruno/g)).toHaveLength(1);
+    expect(saida.respostas[0]).toContain('1.222,00');
     expect(saida.camada).toBe(6);
     expect(ids(saida)).toEqual(['va-valor']);
-    expect(saida.custo).toEqual({ mensagensBot: 2, llmUsd: 0 });
+    expect(saida.custo).toEqual({ mensagensBot: 1, llmUsd: 0 });
   });
 });
 
@@ -149,6 +152,65 @@ describe('camadas 3 e 4: atendente e comandos', () => {
     const nova = await enviar('bruno', 'oi', sessaoId);
     expect(nova.sessaoId).not.toBe(sessaoId);
     expect(nova.estadoSessao).toBe('aguardando-confirmacao');
+  });
+});
+
+describe('camada 4: condução da conversa', () => {
+  const PEDIDOS = [
+    'posso perguntar outra coisa?',
+    'tenho outra dúvida',
+    'queria que me ajudasse com outra questão',
+    'pode me ajudar?',
+    'tenho uma pergunta',
+    'só mais uma coisa',
+    'e agora?',
+  ];
+  const CIENTE = ['entendi', 'ok', 'Certo.', 'beleza'];
+
+  it.each(PEDIDOS)('"%s" convida a mandar a dúvida, sem lacuna', async (frase) => {
+    const saida = await perguntar('bruno', frase);
+    expect(saida.camada).toBe(4);
+    expect(saida.respostas[0]).toBe('Claro, Bruno! Pode mandar a sua dúvida.');
+    const lacunas = await listar<{ pergunta: string }>('/api/lacunas');
+    expect(lacunas.some((lacuna) => lacuna.pergunta === frase)).toBe(false);
+  });
+
+  it.each(CIENTE)('"%s" é resolvido na camada 4, sem lacuna', async (frase) => {
+    const saida = await perguntar('ana', frase);
+    expect(saida.camada).toBe(4);
+    expect(saida.respostas[0]).toContain('Que bom!');
+    const lacunas = await listar<{ pergunta: string }>('/api/lacunas');
+    expect(lacunas.some((lacuna) => lacuna.pergunta === frase)).toBe(false);
+  });
+
+  it('duas frases de condução seguidas não disparam transbordo', async () => {
+    const sessaoId = await identificar('carla');
+    expect((await enviar('carla', 'tenho outra dúvida', sessaoId)).transbordo).toBe(false);
+    const segunda = await enviar('carla', 'pode me ajudar?', sessaoId);
+    expect(segunda.transbordo).toBe(false);
+    expect(segunda.estadoSessao).toBe('identificado');
+  });
+
+  it('frase de condução não conta para o transbordo de duas perguntas sem certeza', async () => {
+    const sessaoId = await identificar('carla');
+    await enviar('carla', 'como funciona o vale transporte?', sessaoId);
+    await enviar('carla', 'entendi', sessaoId);
+    await enviar('carla', 'ok', sessaoId);
+    expect((await enviar('carla', 'como funciona o vale transporte?', sessaoId)).transbordo).toBe(true);
+  });
+
+  it('"posso perguntar sobre o vale?" não cai na camada 4', async () => {
+    expect((await perguntar('bruno', 'posso perguntar sobre o vale?')).camada).not.toBe(4);
+  });
+
+  it('mensagem curta sem tema não vira lacuna nem conta para o transbordo', async () => {
+    const sessaoId = await identificar('diego');
+    const primeira = await enviar('diego', 'xpto abc', sessaoId);
+    expect(primeira.camada).toBe(8);
+    expect(primeira.transbordo).toBe(false);
+    expect((await enviar('diego', 'zzz', sessaoId)).transbordo).toBe(false);
+    const lacunas = await listar<{ pergunta: string }>('/api/lacunas');
+    expect(lacunas.some((lacuna) => ['xpto abc', 'zzz'].includes(lacuna.pergunta))).toBe(false);
   });
 });
 

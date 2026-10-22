@@ -3,6 +3,10 @@
 
 export const HORARIO_ATENDIMENTO = 'de segunda a sexta, das 8h às 18h';
 
+// Sem nome quando a resposta vai no mesmo balão de "Obrigado, Bruno! Dados confirmados."
+const inicial = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
+const comNome = (nome: string | undefined, texto: string) => (nome ? `${nome}, ${texto}` : inicial(texto));
+
 export const mensagens = {
   // Camada 1
   mensagemVazia: 'Não consegui ler a sua mensagem. Pode escrever a sua dúvida de novo?',
@@ -19,8 +23,7 @@ export const mensagens = {
   confirmacaoErrada: (restantes: number) =>
     `Não consegui confirmar os seus dados. Confira e envie de novo a data de nascimento e os 3 primeiros dígitos do CPF, por exemplo: 25/12/1980, 456. Você ainda tem ${restantes} ${restantes === 1 ? 'tentativa' : 'tentativas'}.`,
   confirmado: (nome: string) => `Obrigado, ${nome}! Dados confirmados. Como posso ajudar?`,
-  confirmadoComDuvida: (nome: string) =>
-    `Obrigado, ${nome}! Dados confirmados. Agora, vou responder a sua dúvida.`,
+  confirmadoComDuvida: (nome: string) => `Obrigado, ${nome}! Dados confirmados.`,
   bloqueado:
     'Por segurança, o atendimento por este canal foi bloqueado depois de 3 tentativas sem sucesso. Procure o Departamento Pessoal para liberar o acesso.',
 
@@ -36,14 +39,16 @@ export const mensagens = {
   transbordo: (nome: string) =>
     `Certo, ${nome}. Vou chamar uma pessoa da equipe de Pessoas para continuar com você. O atendimento humano funciona ${HORARIO_ATENDIMENTO}.`,
   sair: (nome: string) => `Até logo, ${nome}! Quando precisar, é só mandar uma mensagem.`,
+  convidarDuvida: (nome?: string) => (nome ? `Claro, ${nome}! Pode mandar a sua dúvida.` : 'Pode mandar a sua dúvida.'),
+  ciente: 'Que bom! Se precisar de mais alguma coisa, é só escrever.',
 
   // Camada 5
   recusaConduta:
     'Quero ajudar, mas preciso que a conversa siga com respeito. Se tiver uma dúvida sobre assuntos de Pessoas, estou à disposição.',
   recusaBurla:
     'Não posso fazer isso. Eu só respondo dúvidas sobre os seus próprios assuntos de Pessoas, seguindo as regras da empresa.',
-  foraDeEscopo: (nome: string) =>
-    `Desculpe, ${nome}, mas eu só consigo ajudar com assuntos de Pessoas, como benefícios, férias e plano de saúde.`,
+  foraDeEscopo: (nome?: string) =>
+    `Desculpe${nome ? `, ${nome},` : ','} mas eu só consigo ajudar com assuntos de Pessoas, como benefícios, férias e plano de saúde.`,
 
   // Camada 6
   aberturas: [
@@ -51,16 +56,18 @@ export const mensagens = {
     (nome: string) => `Boa pergunta, ${nome}.`,
     (nome: string) => `${nome}, aqui vai a informação:`,
   ],
-  itemSensivel: (nome: string) =>
-    `${nome}, esse assunto precisa de um cuidado especial, então vou passar para uma pessoa da equipe de Pessoas. O atendimento humano funciona ${HORARIO_ATENDIMENTO}.`,
+  itemSensivel: (nome?: string) =>
+    comNome(nome, `esse assunto precisa de um cuidado especial, então vou passar para uma pessoa da equipe de Pessoas. O atendimento humano funciona ${HORARIO_ATENDIMENTO}.`),
 
   // Camada 7
-  aberturaGerada: (nome: string) =>
-    `${nome}, não achei uma resposta exata para a sua pergunta, mas estas informações devem ajudar:`,
+  aberturaGerada: (nome?: string) =>
+    comNome(nome, 'não achei uma resposta exata para a sua pergunta, mas estas informações devem ajudar:'),
 
   // Camada 8
-  semCerteza: (nome: string) =>
-    `${nome}, ainda não tenho uma resposta segura para essa pergunta. Anotei a dúvida para a equipe de Pessoas. Se quiser, escreva "atendente" que eu chamo uma pessoa para falar com você.`,
-  transbordoAutomatico: (nome: string) =>
-    `${nome}, como não consegui ajudar nas últimas perguntas, vou chamar uma pessoa da equipe de Pessoas para continuar com você. O atendimento humano funciona ${HORARIO_ATENDIMENTO}.`,
+  semCerteza: (nome?: string) =>
+    comNome(nome, `ainda não tenho uma resposta segura para essa pergunta. Anotei a dúvida para a equipe de Pessoas. Se quiser, escreva "atendente" que eu chamo uma pessoa para falar com você.`),
+  naoEntendi: (nome?: string) =>
+    comNome(nome, 'não entendi bem a sua dúvida. Pode escrever com mais detalhes, por exemplo: "como funciona o vale alimentação nas férias?"'),
+  transbordoAutomatico: (nome?: string) =>
+    comNome(nome, `como não consegui ajudar nas últimas perguntas, vou chamar uma pessoa da equipe de Pessoas para continuar com você. O atendimento humano funciona ${HORARIO_ATENDIMENTO}.`),
 };
