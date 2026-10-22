@@ -16,7 +16,8 @@
     "test": "vitest run --reporter=verbose",
     "teste:claude": "tsx src/scripts/teste-claude.ts",
     "test:rotas": "vitest run test/rotas --reporter=verbose",
-    "test:cobertura": "vitest run --coverage"
+    "test:cobertura": "vitest run --coverage",
+    "avaliar:busca": "tsx src/scripts/avaliar-busca.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.137.0",
