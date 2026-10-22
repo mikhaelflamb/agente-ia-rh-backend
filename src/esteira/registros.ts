@@ -40,6 +40,12 @@ export function registrarLacuna(perfilId: string, pergunta: string) {
   inserir(lacunas, { perfilId, pergunta, horario: new Date().toISOString() });
 }
 
+/** Apaga alertas e lacunas (usado nos testes) */
+export function limparRegistros() {
+  alertas.length = 0;
+  lacunas.length = 0;
+}
+
 export function listarAlertas(): Alerta[] {
   return [...alertas];
 }

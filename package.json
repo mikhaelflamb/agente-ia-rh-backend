@@ -13,8 +13,10 @@
     "start": "node dist/server.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "teste:claude": "tsx src/scripts/teste-claude.ts"
+    "test": "vitest run --reporter=verbose",
+    "teste:claude": "tsx src/scripts/teste-claude.ts",
+    "test:rotas": "vitest run test/rotas --reporter=verbose",
+    "test:cobertura": "vitest run --coverage"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.137.0",
@@ -26,6 +28,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@types/node": "^20.19.43",
+    "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9.39.5",
     "globals": "^17.13.0",
     "pino-pretty": "^13.2.0",

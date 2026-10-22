@@ -89,6 +89,11 @@ export function apagarSessao(sessaoId: string): boolean {
   return sessoes.delete(sessaoId);
 }
 
+/** Apaga todas as sessões (usado nos testes) */
+export function limparSessoes() {
+  sessoes.clear();
+}
+
 export function obterSessao(sessaoId: string): Sessao | undefined {
   return sessoes.get(sessaoId);
 }

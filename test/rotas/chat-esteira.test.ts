@@ -1,54 +1,21 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../src/app.js';
-import type { SaidaChat } from '../src/esteira/pipeline.js';
+import { describe, expect, it } from 'vitest';
+import { confirmacaoCerta, criarAppDeTeste, ids } from '../helpers/app.js';
 
-// Roteiro da esteira: cada caso confere a camada que resolveu e o estado da sessão
+// Roteiro detalhado da esteira pelo POST /api/chat (complementa chat.test.ts). Casos cobertos:
+// - camada 1: mensagem vazia, mensagem longa, excesso de mensagens
+// - camada 2: bloqueio, confirmação com e sem barras, dúvida pendente, alerta sem dígitos
+// - camadas 3 e 4: atendente, condução da conversa, "sair"
+// - camada 5: fora de escopo, burla e ofensa
+// - camadas 6 e 7: respostas aprovadas, planos por perfil, contexto da conversa
+// - fora de escopo, dados pessoais e atendente silencioso
+// - camada 8: lacuna e transbordo
 
-let app: FastifyInstance;
+const teste = criarAppDeTeste();
+const { enviar, identificar, perguntar, listar } = teste;
 
-beforeAll(async () => {
-  app = await buildApp({ logger: false });
-});
-
-afterAll(async () => {
-  await app.close();
-});
-
-const CONFIRMACOES: Record<string, string> = {
-  ana: '14/02/1992, 381',
-  bruno: '12/03/1990, 123',
-  carla: '05/09/1985 547',
-  diego: '30072003 902',
-};
-
-async function enviar(perfilId: string, mensagem: string, sessaoId?: string): Promise<SaidaChat> {
-  const resposta = await app.inject({
-    method: 'POST',
-    url: '/api/chat',
-    payload: { perfilId, mensagem, sessaoId },
-  });
-  expect(resposta.statusCode).toBe(200);
-  return resposta.json() as SaidaChat;
-}
-
-/** Abre uma sessão já identificada e devolve o id */
-async function identificar(perfilId: string): Promise<string> {
-  const { sessaoId } = await enviar(perfilId, 'oi');
-  const confirmacao = await enviar(perfilId, CONFIRMACOES[perfilId], sessaoId);
-  expect(confirmacao.estadoSessao).toBe('identificado');
-  return sessaoId;
-}
-
-async function perguntar(perfilId: string, mensagem: string) {
-  return enviar(perfilId, mensagem, await identificar(perfilId));
-}
-
-async function listar<T>(url: string): Promise<T[]> {
-  return (await app.inject({ method: 'GET', url })).json() as T[];
-}
-
-const ids = (saida: SaidaChat) => (saida.itensUsados ?? []).map((item) => item.id);
+const CONFIRMACOES = Object.fromEntries(
+  ['ana', 'bruno', 'carla', 'diego'].map((perfilId) => [perfilId, confirmacaoCerta(perfilId)]),
+);
 
 describe('camada 1: recepção e controle', () => {
   it('mensagem vazia', async () => {
@@ -187,7 +154,7 @@ describe('camadas 3 e 4: atendente e comandos', () => {
     const sessaoId = await identificar('ana');
     await enviar('ana', 'quero falar com um atendente', sessaoId);
     const atendente = (payload: object) =>
-      app.inject({ method: 'POST', url: '/api/chat/atendente', payload: { sessaoId, ...payload } });
+      teste.requisitar({ method: 'POST', url: '/api/chat/atendente', payload: { sessaoId, ...payload } });
 
     const resposta = await atendente({ acao: 'responder', mensagem: 'Olá, Ana! Vou verificar.' });
     expect(resposta.json()).toMatchObject({
@@ -430,7 +397,7 @@ describe('fora de escopo, dados pessoais e atendente silencioso', () => {
   it('depois de o atendente responder, o bot não manda o aviso', async () => {
     const sessaoId = await identificar('ana');
     await enviar('ana', 'quero falar com um atendente', sessaoId);
-    await app.inject({
+    await teste.requisitar({
       method: 'POST',
       url: '/api/chat/atendente',
       payload: { sessaoId, acao: 'responder', mensagem: 'Olá, Ana!' },
@@ -460,7 +427,7 @@ describe('camada 8: sem certeza', () => {
 
 describe('rotas auxiliares', () => {
   it('perfil inexistente devolve 404', async () => {
-    const resposta = await app.inject({
+    const resposta = await teste.requisitar({
       method: 'POST',
       url: '/api/chat',
       payload: { perfilId: 'xyz', mensagem: 'oi' },
@@ -470,7 +437,7 @@ describe('rotas auxiliares', () => {
 
   it('reiniciar apaga a sessão', async () => {
     const sessaoId = await identificar('bruno');
-    const resposta = await app.inject({ method: 'POST', url: '/api/chat/reiniciar', payload: { sessaoId } });
+    const resposta = await teste.requisitar({ method: 'POST', url: '/api/chat/reiniciar', payload: { sessaoId } });
     expect(resposta.json()).toEqual({ apagada: true });
     expect((await enviar('bruno', 'oi', sessaoId)).estadoSessao).toBe('aguardando-confirmacao');
   });
