@@ -2,13 +2,20 @@ import type { FastifyPluginAsync } from 'fastify';
 import { buscarPerfil, itens, perfis, temas } from '../data/carregar.js';
 import { itensParaPerfil } from '../dominio/filtro.js';
 import { ErroHttp } from '../erros.js';
-import type { Perfil } from '../dominio/tipos.js';
+import type { ItemBase, ItemPublico, Perfil } from '../dominio/tipos.js';
 
 // Remove os dados de confirmação (nascimento e CPF) antes de expor o perfil
 function perfilPublico(perfil: Perfil) {
   if (!perfil.cadastrado) return perfil;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { confirmacao, ...resto } = perfil;
+  return resto;
+}
+
+// Remove a observação, que é anotação interna para o RH
+function itemPublico(item: ItemBase): ItemPublico {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { observacao, ...resto } = item;
   return resto;
 }
 
@@ -20,11 +27,11 @@ export const baseRoutes: FastifyPluginAsync = async (app) => {
 
   app.get<{ Querystring: { perfilId?: string } }>('/base', async (request) => {
     const { perfilId } = request.query;
-    if (perfilId === undefined) return { itens, temas };
+    if (perfilId === undefined) return { itens: itens.map(itemPublico), temas };
 
     const perfil = buscarPerfil(perfilId);
     if (!perfil) throw new ErroHttp(404, `Perfil "${perfilId}" não encontrado.`);
 
-    return { itens: itensParaPerfil(perfil, itens), temas };
+    return { itens: itensParaPerfil(perfil, itens).map(itemPublico), temas };
   });
 };

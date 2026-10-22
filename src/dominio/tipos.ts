@@ -62,9 +62,12 @@ export interface ItemBase {
   responsavelRevisao: string;
   /** AAAA-MM-DD */
   revisadoEm: string;
-  /** Pendência a confirmar com o RH, ex.: "a validar" */
+  /** Anotação interna (pendência com o RH): nunca vai para o Claude, o chat ou a API */
   observacao?: string;
 }
+
+/** Item como sai na API, sem a anotação interna */
+export type ItemPublico = Omit<ItemBase, 'observacao'>;
 
 export interface Tema {
   ordem: number;

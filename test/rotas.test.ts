@@ -28,6 +28,12 @@ describe('rotas de leitura', () => {
     expect(ids).not.toContain('va-valor');
   });
 
+  it.each(['/api/base', '/api/base?perfilId=carla'])('%s não expõe a observação dos itens', async (url) => {
+    const itens = (await app.inject({ method: 'GET', url })).json().itens as Record<string, unknown>[];
+    expect(itens.some((item) => item.id === 'ps-nqc3')).toBe(true);
+    for (const item of itens) expect(item).not.toHaveProperty('observacao');
+  });
+
   it('GET /base com perfil inexistente devolve 404 em português', async () => {
     const resposta = await app.inject({ method: 'GET', url: '/api/base?perfilId=xyz' });
     expect(resposta.statusCode).toBe(404);

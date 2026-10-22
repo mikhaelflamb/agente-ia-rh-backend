@@ -1,13 +1,21 @@
 import { env } from '../../env.js';
 import type { ItemRelevante } from '../busca.js';
 import type { Camada, Contexto } from '../contexto.js';
-import { ehCurta, pareceContinuacao, TEMAS_SEM_LACUNA } from '../conversa.js';
+import {
+  ehConducao,
+  pareceContinuacao,
+  TEMA_CONDUCAO,
+  TEMA_DADO_PESSOAL,
+  TEMA_FORA_DE_ESCOPO,
+  TEMAS_SEM_LACUNA,
+} from '../conversa.js';
+import { mensagens } from '../mensagens.js';
 
 /** Abaixo disso, a resposta gerada não é usada e a pergunta vai para a camada 8 */
 export const CONFIANCA_MINIMA = 0.5;
 
-/** Itens que vão para o gerador, ou null quando a mensagem não tem o que gerar */
-function escolherCandidatos({ ranking, principal, sessao, texto }: Contexto): ItemRelevante[] | null {
+/** Itens da base que vão para o gerador; vazio quando nenhum é relevante */
+function escolherCandidatos({ ranking, principal, sessao, texto }: Contexto): ItemRelevante[] {
   // Itens sensíveis nunca entram numa resposta gerada
   const candidatos = ranking().filter(
     ({ item, similaridade }) => !item.sensivel && similaridade >= env.LIMIAR_GERADA,
@@ -21,22 +29,34 @@ function escolherCandidatos({ ranking, principal, sessao, texto }: Contexto): It
 
   // Continuação da resposta anterior: usa os itens do tema dela
   const anterior = sessao.ultimaResposta;
-  if (anterior && pareceContinuacao(texto)) {
-    return anterior.itensUsados
-      .filter((item) => !item.sensivel)
-      .map((item) => ({ item, similaridade: anterior.confianca }));
-  }
-  // Mensagem curta sem tema: pode ser só condução da conversa, que o gerador reconhece
-  return ehCurta(texto) ? [] : null;
+  if (!anterior || !pareceContinuacao(texto)) return [];
+  return anterior.itensUsados
+    .filter((item) => !item.sensivel)
+    .map((item) => ({ item, similaridade: anterior.confianca }));
 }
 
-// Camada 7: resposta gerada a partir dos itens mais próximos (Claude, ou roteirizada sem chave)
+/** Respostas fixas dos temas sem lacuna: o texto do Claude não é usado, porque não vem da base */
+const RESPOSTAS_FIXAS: Record<string, (nome?: string) => string> = {
+  [TEMA_CONDUCAO]: mensagens.convidarDuvida,
+  [TEMA_FORA_DE_ESCOPO]: mensagens.foraDeEscopo,
+  [TEMA_DADO_PESSOAL]: mensagens.dadoPessoal,
+};
+
+// Camada 7: resposta gerada a partir dos itens mais próximos (Claude, ou roteirizada sem chave).
+// Só gera com itens da base: sem item relevante, o gerador não é chamado.
 export const camada7Gerada: Camada = async (contexto) => {
-  const { perfil, sessao, mensagem, gerador, semNome } = contexto;
+  const { perfil, sessao, mensagem, texto, gerador, semNome } = contexto;
   if (!perfil.cadastrado) return null;
+  const nome = semNome ? undefined : perfil.primeiroNome;
 
   const candidatos = escolherCandidatos(contexto);
-  if (!candidatos) return null;
+  if (candidatos.length === 0) {
+    // Mensagem que só anuncia uma nova dúvida: convite fixo, sem chamar o gerador
+    if (ehConducao(texto)) {
+      return { respostas: [mensagens.convidarDuvida(nome)], confianca: 1, itensUsados: [], tema: TEMA_CONDUCAO };
+    }
+    return null;
+  }
 
   const gerada = await gerador.gerar(mensagem, perfil, candidatos, sessao.historico, { semNome });
   // O consumo conta mesmo quando a resposta é descartada
@@ -46,7 +66,8 @@ export const camada7Gerada: Camada = async (contexto) => {
 
   // Condução, fora de escopo e dado pessoal não contam para o transbordo, nem para um lado nem para o outro
   if (gerada.tema && TEMAS_SEM_LACUNA.has(gerada.tema)) {
-    return { respostas: [gerada.texto], confianca: gerada.confianca, itensUsados: [], tema: gerada.tema };
+    const resposta = RESPOSTAS_FIXAS[gerada.tema](nome);
+    return { respostas: [resposta], confianca: gerada.confianca, itensUsados: [], tema: gerada.tema };
   }
 
   sessao.semCertezaSeguidas = 0;
