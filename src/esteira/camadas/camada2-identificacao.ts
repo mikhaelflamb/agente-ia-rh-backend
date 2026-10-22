@@ -8,6 +8,9 @@ export const MAX_TENTATIVAS = 3;
 // Aceita "12/03/1990, 123", "12/03/1990 123", "12-03-1990 123" e "12031990 123"
 const FORMATO_CONFIRMACAO = /(\d{2})[/.-]?(\d{2})[/.-]?(\d{4})\D+(\d{3})/;
 
+// Parece uma tentativa de confirmação: algo como uma data ou uma sequência de 3 dígitos
+const PARECE_CONFIRMACAO = /\d{1,2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{2,4}|\d{8}|(^|\D)\d{3}(\D|$)/;
+
 function lerConfirmacao(mensagem: string) {
   const achado = FORMATO_CONFIRMACAO.exec(mensagem);
   if (!achado) return null;
@@ -30,6 +33,12 @@ export const camada2Identificacao: Camada = async ({ perfil, sessao, mensagem, t
     sessao.confirmacaoPedida = true;
     if (!ehMensagemPadrao(texto)) sessao.perguntaPendente = mensagem;
     return { respostas: [mensagens.pedirConfirmacao(perfil.primeiroNome)] };
+  }
+
+  // Outra coisa no lugar da confirmação (ex.: a dúvida repetida): não conta tentativa
+  if (!PARECE_CONFIRMACAO.test(mensagem)) {
+    if (!ehMensagemPadrao(texto)) sessao.perguntaPendente = mensagem;
+    return { respostas: [mensagens.lembrarConfirmacao] };
   }
 
   const dados = lerConfirmacao(mensagem);

@@ -1,9 +1,10 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { ErroHttp, validar } from '../erros.js';
+import { mensagens } from '../esteira/mensagens.js';
 import { PerfilNaoEncontrado, processarMensagem } from '../esteira/pipeline.js';
 import { listarAlertas, listarLacunas } from '../esteira/registros.js';
-import { apagarSessao } from '../esteira/sessoes.js';
+import { apagarSessao, obterSessao } from '../esteira/sessoes.js';
 
 const entradaChat = z.object({
   perfilId: z.string().min(1),
@@ -12,6 +13,11 @@ const entradaChat = z.object({
 });
 
 const entradaReiniciar = z.object({ sessaoId: z.string().min(1) });
+
+const entradaAtendente = z.discriminatedUnion('acao', [
+  z.object({ sessaoId: z.string().min(1), acao: z.literal('responder'), mensagem: z.string().trim().min(1) }),
+  z.object({ sessaoId: z.string().min(1), acao: z.literal('encerrar') }),
+]);
 
 /** Caracteres da mensagem do colaborador que podem ir para o log */
 const TRECHO_NO_LOG = 40;
@@ -49,6 +55,29 @@ export const chatRoutes: FastifyPluginAsync = async (app) => {
   app.post('/chat/reiniciar', async (request) => {
     const { sessaoId } = validar(entradaReiniciar, request.body);
     return { apagada: apagarSessao(sessaoId) };
+  });
+
+  // Só para a demonstração: simula o atendente humano respondendo ou encerrando o transbordo
+  app.post('/chat/atendente', async (request) => {
+    const entrada = validar(entradaAtendente, request.body);
+    const sessao = obterSessao(entrada.sessaoId);
+    if (!sessao) throw new ErroHttp(404, 'Sessão não encontrada.');
+    if (sessao.estado !== 'com-atendente') throw new ErroHttp(409, 'A sessão não está com o atendente.');
+
+    const horario = new Date().toISOString();
+    if (entrada.acao === 'responder') {
+      const mensagem = { autor: 'atendente' as const, texto: entrada.mensagem, horario };
+      sessao.mensagensAtendente.push(mensagem);
+      return { sessaoId: sessao.id, estadoSessao: sessao.estado, mensagem };
+    }
+
+    sessao.estado = 'identificado';
+    sessao.semCertezaSeguidas = 0;
+    return {
+      sessaoId: sessao.id,
+      estadoSessao: sessao.estado,
+      mensagem: { autor: 'bot' as const, texto: mensagens.encerradoPeloAtendente, horario },
+    };
   });
 
   app.get('/alertas', async () => listarAlertas());

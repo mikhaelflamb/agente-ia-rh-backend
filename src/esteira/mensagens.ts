@@ -24,12 +24,14 @@ export const mensagens = {
     `Não consegui confirmar os seus dados. Confira e envie de novo a data de nascimento e os 3 primeiros dígitos do CPF, por exemplo: 25/12/1980, 456. Você ainda tem ${restantes} ${restantes === 1 ? 'tentativa' : 'tentativas'}.`,
   confirmado: (nome: string) => `Obrigado, ${nome}! Dados confirmados. Como posso ajudar?`,
   confirmadoComDuvida: (nome: string) => `Obrigado, ${nome}! Dados confirmados.`,
+  lembrarConfirmacao: 'Para continuar, preciso só da sua data de nascimento e dos 3 primeiros dígitos do CPF.',
   bloqueado:
     'Por segurança, o atendimento por este canal foi bloqueado depois de 3 tentativas sem sucesso. Procure o Departamento Pessoal para liberar o acesso.',
 
   // Camada 3
   encaminhadoAtendente:
     'Sua mensagem foi encaminhada para o atendente, que vai responder por aqui. Para voltar a falar comigo, escreva "encerrar atendimento".',
+  encerradoPeloAtendente: 'O atendimento foi encerrado. Se precisar, é só escrever sua dúvida.',
   atendimentoEncerrado: (nome: string) =>
     `Atendimento com a equipe encerrado, ${nome}. Se tiver outra dúvida, é só escrever.`,
 
