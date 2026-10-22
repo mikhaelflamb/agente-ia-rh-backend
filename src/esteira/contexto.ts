@@ -1,4 +1,5 @@
 import type { ItemBase, Perfil } from '../dominio/tipos.js';
+import type { Limiares } from '../rag/buscador.js';
 import type { ItemRelevante } from './busca.js';
 import type { GeradorResposta, InfoLlm } from './gerador.js';
 import type { Sessao } from './sessoes.js';
@@ -18,7 +19,9 @@ export interface Contexto {
   mensagensNoMinuto: number;
   gerador: GeradorResposta;
   /** Itens ordenados por similaridade com a mensagem (calculado uma vez, quando pedido) */
-  ranking: () => ItemRelevante[];
+  ranking: () => Promise<ItemRelevante[]>;
+  /** Limiares de similaridade do buscador em uso (a escala muda entre TF-IDF e embeddings) */
+  limiares: Limiares;
   /** A busca só achou itens juntando a pergunta anterior do colaborador à atual */
   rankingComContexto: boolean;
   /** Item achado pela camada 6 numa pergunta sobre o caso da pessoa, para a camada 7 aplicar */

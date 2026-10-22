@@ -17,13 +17,19 @@
     "teste:claude": "tsx src/scripts/teste-claude.ts",
     "test:rotas": "vitest run test/rotas --reporter=verbose",
     "test:cobertura": "vitest run --coverage",
-    "avaliar:busca": "tsx src/scripts/avaliar-busca.ts"
+    "avaliar:busca": "tsx src/scripts/avaliar-busca.ts",
+    "test:rag": "vitest run --config vitest.rag.config.ts --reporter=verbose"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.137.0",
     "@fastify/cors": "^11.3.1",
+    "@huggingface/transformers": "^4.3.1",
+    "@langchain/classic": "^1.0.55",
+    "@langchain/community": "^1.1.29",
+    "@langchain/core": "^1.3.0",
     "dotenv": "^18.0.8",
     "fastify": "^5.12.7",
+    "langchain": "^1.5.19",
     "zod": "^4.6.7"
   },
   "devDependencies": {

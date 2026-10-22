@@ -48,6 +48,10 @@ Todas são opcionais; sem o `.env`, a API sobe com os valores padrão e sem IA.
 | `LIMIAR_APROVADA` | `0.55` | Similaridade mínima para a camada 6 devolver uma resposta aprovada |
 | `LIMIAR_GERADA` | `0.25` | Similaridade mínima para a camada 7 tentar gerar uma resposta |
 | `BLOQUEIO_MINUTOS` | `30` | Minutos de bloqueio do perfil depois de 3 confirmações erradas; depois disso, as tentativas zeram |
+| `RETRIEVER` | `tfidf` | Busca da esteira: `tfidf` (lexical) ou `embeddings` (semântica). Veja "Busca" abaixo |
+| `EMBEDDINGS_MODELO` | `Xenova/multilingual-e5-small` | Modelo de embeddings local (Transformers.js), baixado para `.cache/` na primeira execução |
+| `LIMIAR_APROVADA_EMB` | `0.95` | Como `LIMIAR_APROVADA`, na escala dos embeddings |
+| `LIMIAR_GERADA_EMB` | `0.89` | Como `LIMIAR_GERADA`, na escala dos embeddings |
 
 Os preços servem só para calcular o custo exibido; atualize-os se trocar de modelo.
 
@@ -73,8 +77,11 @@ Cada mensagem do chat gera uma linha de log com o perfil, a camada, o modo da LL
 npm test                 # todos os testes, um por linha, com o resumo no final (sai com código 1 se algo falhar)
 npm run test:rotas       # só os testes de integração das rotas (test/rotas)
 npm run test:cobertura   # cobertura: tabela no terminal e relatório HTML em coverage/index.html
+npm run test:rag         # testes do buscador por embeddings com o modelo real (baixa o modelo na 1ª vez)
+npm run avaliar:busca    # avaliação da busca (hit@1, hit@3, perguntas sem resposta); use RETRIEVER=embeddings para comparar
 ```
 
+- `npm test` sempre usa `RETRIEVER=tfidf` (rápido e sem download). O buscador por embeddings tem um teste com embeddings falsos em `test/buscador.test.ts` e o teste com o modelo real em `test/rag/`, só em `npm run test:rag`.
 - Os testes de rota usam `buildApp()` e `app.inject()` do Fastify: não sobem servidor, não abrem porta e não acessam a rede.
 - `test/helpers/app.ts` cria um app por arquivo, zera sessões, alertas, lacunas e o orçamento diário antes de cada teste e identifica perfis com a confirmação lida de `src/data/perfis.json`.
 - O `vitest.config.ts` força `ANTHROPIC_API_KEY` vazia, então a camada 7 roda no modo roteirizado. `test/rotas/chat-claude.test.ts` injeta um `GeradorClaude` com o cliente da Anthropic mockado para cobrir o modo `claude`.
@@ -97,7 +104,7 @@ Cada mensagem passa pelas camadas em ordem. A primeira que resolver responde e a
 | 7. Resposta gerada | Claude (ou roteirizado) a partir dos itens mais próximos. Entende continuações ("como falei", "nesse caso") pela pergunta e pelo tema anteriores. Sem item relevante, não chama o Claude. Confiança abaixo de 0.5 ou resposta sem trecho da base seguem para a 8. Condução, fora de escopo e dado pessoal reconhecidos pelo Claude recebem o texto fixo | `src/esteira/camadas/camada7-gerada.ts` |
 | 8. Sem certeza | Registra a lacuna e oferece atendente; na segunda vez seguida, faz transbordo. Mensagem com menos de 3 palavras significativas só pede mais detalhes | `src/esteira/camadas/camada8-sem-certeza.ts` |
 
-Arquivos de apoio: `controle-perfil.ts` (bloqueio e limite por perfil), `conversa.ts` (sinais de continuação e caso específico), `busca.ts` (similaridade), `gerador.ts` e `gerador-claude.ts` (camada 7), `prompt-sistema.ts`, `orcamento.ts`, `sessoes.ts`, `registros.ts` (alertas e lacunas), `normalizar.ts` e `mensagens.ts`.
+Arquivos de apoio: `src/rag/` (buscadores, embeddings e índice), `controle-perfil.ts` (bloqueio e limite por perfil), `conversa.ts` (sinais de continuação e caso específico), `busca.ts` (similaridade), `gerador.ts` e `gerador-claude.ts` (camada 7), `prompt-sistema.ts`, `orcamento.ts`, `sessoes.ts`, `registros.ts` (alertas e lacunas), `normalizar.ts` e `mensagens.ts`.
 
 ## Endpoints
 
@@ -202,6 +209,21 @@ A chave nunca aparece em log, resposta ou erro, e o `.env` está no `.gitignore`
 
 **Custo esperado:** cerca de **US$ 0,0006 por resposta** gerada com o Claude Haiku 5.5. Com o orçamento padrão, são cerca de 800 respostas por dia. Respostas das camadas 1 a 6 e 8 não usam o Claude e não custam nada.
 
+## Busca (TF-IDF ou embeddings)
+
+As camadas 4 a 8 usam a busca configurada em `RETRIEVER`, pela interface `Buscador` de `src/rag/buscador.ts`. As duas implementações aplicam o filtro de perfil **antes** de buscar, então nunca devolvem item de outro público.
+
+| `RETRIEVER` | Como funciona | Limiares |
+| --- | --- | --- |
+| `tfidf` (padrão) | `BuscadorTfidf`: TF-IDF com cosseno sobre a pergunta principal e as variações (`src/esteira/busca.ts`) | `LIMIAR_APROVADA` e `LIMIAR_GERADA` |
+| `embeddings` | `BuscadorEmbeddings`: LangChain.js com `HuggingFaceTransformersEmbeddings` (modelo local, formato e5 com `query: ` e `passage: `) num `MemoryVectorStore`. Cada item vira um documento para a pergunta principal, um por variação e um para a resposta aprovada; o resultado fica com o melhor score de cada item | `LIMIAR_APROVADA_EMB` e `LIMIAR_GERADA_EMB` |
+
+Com `embeddings`, a API indexa a base ao subir e registra o tempo no log (cerca de 3 s com o modelo em cache; na primeira vez, mais o download de cerca de 470 MB para `.cache/`).
+
+**Por que o padrão é `tfidf`:** na avaliação (`docs/avaliacao/busca-embeddings.md`), os embeddings acertam mais paráfrases e levam o hit@3 a 100%, mas a escala de similaridade não separa bem as perguntas com e sem resposta. Para manter as perguntas sem resposta na camada 8, só 53,8% das perguntas com resposta chegam à esteira, contra 74,4% no TF-IDF.
+
+Instalação: o `.npmrc` usa `legacy-peer-deps`, porque o `@langchain/community` declara dependências opcionais que conflitam com o `dotenv` 18 e não são usadas aqui.
+
 ## Como trocar o conteúdo
 
 Todos os arquivos são validados ao subir; se algo estiver fora do formato, a API não sobe e indica o arquivo e o campo com problema. Depois de editar, reinicie a API.
@@ -213,7 +235,7 @@ Todos os arquivos são validados ao subir; se algo estiver fora do formato, a AP
 
 ## Limitações conhecidas
 
-- **Similaridade lexical:** a busca usa TF-IDF com cosseno, que compara palavras. Sinônimos e paráfrases sem palavras em comum não são reconhecidos; em produção, isso seria feito com embeddings semânticos. Por isso, boas `variacoes` na base fazem diferença.
+- **Similaridade lexical (padrão):** a busca TF-IDF compara palavras. Sinônimos e paráfrases sem palavras em comum não são reconhecidos; em produção, isso seria feito com embeddings semânticos. Por isso, boas `variacoes` na base fazem diferença.
 - **Sessões em memória:** sessões, alertas, lacunas e o gasto do dia somem ao reiniciar a API. As sessões também expiram após 2 horas sem uso.
 - **Identificação simulada:** a confirmação compara com os dados fictícios de `perfis.json`. Não há consulta ao cadastro real nem verificação do número de telefone.
 - **Atendimento humano simulado:** o transbordo só muda o estado da sessão; nenhuma pessoa recebe a mensagem.

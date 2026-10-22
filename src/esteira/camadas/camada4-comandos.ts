@@ -1,4 +1,3 @@
-import { env } from '../../env.js';
 import type { Camada } from '../contexto.js';
 import { TEMA_DADO_PESSOAL } from '../conversa.js';
 import { casaAlguma, DADO_PESSOAL } from '../listas-seguranca.js';
@@ -50,7 +49,7 @@ export function ehMensagemPadrao(texto: string): boolean {
 }
 
 // Camada 4: comandos e mensagens padrão
-export const camada4Comandos: Camada = async ({ perfil, sessao, texto, ranking }) => {
+export const camada4Comandos: Camada = async ({ perfil, sessao, texto, ranking, limiares }) => {
   if (!perfil.cadastrado) return null;
   const nome = perfil.primeiroNome;
 
@@ -70,7 +69,7 @@ export const camada4Comandos: Camada = async ({ perfil, sessao, texto, ranking }
   if (ehPedidoParaPerguntar(texto)) return { respostas: [mensagens.convidarDuvida(nome)] };
   // Não vira lacuna nem conta para o transbordo: a resposta é sempre a mesma.
   // Se a base tem uma resposta aprovada para a pergunta ("o vale é descontado no contracheque?"), ela vence.
-  if (casaAlguma(texto, DADO_PESSOAL) && (ranking()[0]?.similaridade ?? 0) < env.LIMIAR_APROVADA) {
+  if (casaAlguma(texto, DADO_PESSOAL) && ((await ranking())[0]?.similaridade ?? 0) < limiares.aprovada) {
     return { respostas: [mensagens.dadoPessoal(nome)], tema: TEMA_DADO_PESSOAL };
   }
   return null;

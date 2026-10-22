@@ -10,7 +10,7 @@ export const SEM_CERTEZA_PARA_TRANSBORDO = 2;
 export const camada8SemCerteza: Camada = async ({ perfil, sessao, mensagem, ranking, semNome }) => {
   if (!perfil.cadastrado) return null;
   const nome = semNome ? undefined : perfil.primeiroNome;
-  const confianca = ranking()[0]?.similaridade ?? 0;
+  const confianca = (await ranking())[0]?.similaridade ?? 0;
 
   if (!pareceConteudo(mensagem)) return { respostas: [mensagens.naoEntendi(nome)], confianca };
 

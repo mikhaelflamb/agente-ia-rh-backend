@@ -1,16 +1,14 @@
-import { env } from '../../env.js';
 import type { Camada } from '../contexto.js';
 import { ehCasoEspecifico } from '../conversa.js';
 import { mensagens } from '../mensagens.js';
 
-// Camada 6: respostas aprovadas, por similaridade lexical (TF-IDF, ver busca.ts).
-// Em produção, a similaridade viria de embeddings semânticos.
+// Camada 6: respostas aprovadas, pela similaridade do buscador configurado (TF-IDF ou embeddings, ver rag/buscador.ts).
 export const camada6Aprovadas: Camada = async (contexto) => {
-  const { perfil, sessao, ranking, semNome, texto } = contexto;
+  const { perfil, sessao, ranking, semNome, texto, limiares } = contexto;
   if (!perfil.cadastrado) return null;
 
-  const melhor = ranking()[0];
-  if (!melhor || melhor.similaridade < env.LIMIAR_APROVADA) return null;
+  const melhor = (await ranking())[0];
+  if (!melhor || melhor.similaridade < limiares.aprovada) return null;
 
   const nome = semNome ? undefined : perfil.primeiroNome;
   if (melhor.item.sensivel) {
