@@ -17,6 +17,7 @@ import { criarChatFalso, CUSTO_USO, CUSTO_USO_CURTO, PRECOS } from '../helpers/c
 // - pergunta sem item relevante não chama o modelo
 // - pelo fluxo real da conversa, as mensagens de identificação não entram no histórico enviado à LLM nem na memória
 // - com a conversa iniciada, a saudação do começo da resposta é retirada; o prompt manda aplicar as condições literalmente
+// - o prompt traz as regras do teste manual (contas, lista de benefícios, palavras da base, desconto ambíguo)
 // - a reescrita da pergunta só é chamada em continuações e aparece em perguntaReescrita
 // - a busca usa a pergunta reescrita; reescrita que não acha nada na base é descartada
 // - o custo soma a chamada de reescrita e a de resposta
@@ -143,6 +144,20 @@ describe('POST /api/chat no modo claude (mock)', () => {
   it('o prompt manda aplicar as condições da base literalmente', async () => {
     await teste.perguntar('bruno', CASO_ESPECIFICO);
     expect(JSON.stringify(chat.resposta.mock.calls[0][0][0].content)).toContain('Aplique as condições da base literalmente');
+  });
+
+  it('o prompt traz as regras do teste manual (contas, lista de benefícios, palavras da base, desconto ambíguo)', async () => {
+    await teste.perguntar('bruno', CASO_ESPECIFICO);
+    const sistema = JSON.stringify(chat.resposta.mock.calls[0][0][0].content);
+    for (const regra of [
+      'Não faça contas que combinem valores de naturezas diferentes',
+      'Na base, tenho informações sobre',
+      'Nunca afirme que são os únicos',
+      'Não acrescente detalhes que não estão nos trechos',
+      'Se a palavra \\"desconto\\" for ambígua',
+    ]) {
+      expect(sistema).toContain(regra);
+    }
   });
 
   it('pergunta sem item relevante não chama o modelo', async () => {

@@ -40,6 +40,11 @@ describe('BuscadorHibrido (modelo real)', async () => {
     expect(resultados.map(({ item }) => item.id)).toContain(esperado);
   });
 
+  it('"por onde vou receber o vale?" envia o item do cartão (va-admissao-prazo) ao Claude', async () => {
+    const resultados = await hibrido.buscar('por onde vou receber o vale?', buscarPerfil('bruno') as Perfil, 3);
+    expect(resultados.filter((r) => r.relevante).map(({ item }) => item.id)).toContain('va-admissao-prazo');
+  });
+
   it('pergunta direta com as duas buscas de acordo vai para a camada 6', async () => {
     const [primeiro] = await hibrido.buscar('qual o valor do vale?', buscarPerfil('bruno') as Perfil, 3);
     expect(primeiro).toMatchObject({ item: { id: 'va-valor' }, aprovado: true, relevante: true });

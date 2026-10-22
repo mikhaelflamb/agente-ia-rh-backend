@@ -18,7 +18,9 @@ API Fastify + TypeScript da demonstração local de um chatbot de RH para WhatsA
 - **A busca está congelada até o piloto.** Padrão `RETRIEVER=hibrido` (critérios e resultados em `docs/avaliacao/busca-hibrida.md` e `ponta-a-ponta.md`). Novas melhorias devem vir de conteúdo (variações no `base.json`), não de algoritmo: não mexer em limiares, fusão, regra da camada 6 ou índice sem pedido explícito e sem rodar `npm run avaliar:busca` e `npm run avaliar:ponta-a-ponta`.
 - Todos os buscadores aplicam o filtro de perfil antes da busca, nunca depois. No híbrido, as decisões das camadas 6 a 8 vêm das marcações `aprovado` e `relevante` do buscador (`passaAprovada`/`passaGerada` em `src/esteira/busca.ts`).
 - Camada 6 conservadora: no híbrido, só com o mesmo 1º lugar no TF-IDF e nos embeddings; em todos os modos, continuação explícita e caso específico vão para a camada 7. Meta: nenhuma resposta pronta com o item errado.
-- Dado pessoal (camada 4): a base vence quando tem item forte (similaridade, não a regra da camada 6); "banco de horas" só quando é o da própria pessoa; "quanto eu ganho de vale" é pergunta da base.
+- Dado pessoal (camada 4) roda antes das camadas 6 e 7, por regra explícita (`DADO_PESSOAL` em `listas-seguranca.ts`: salário, holerite, contracheque, saldo de férias, banco de horas da pessoa, descontos do mês, 13º, PLR, adiantamento). Só cede à base quando a pergunta cita um termo de tema (`temas.json` → `termos`), nunca por similaridade: no híbrido, "qual o valor do meu salário?" tinha score máximo no item do vale.
+- Trava da camada 6: resposta pronta só quando a pergunta cita o tema do item (`mencionaTema`). Tema novo na base precisa de `termos` em `temas.json`.
+- Logs: `modoLlm` e tokens só quando a camada 7 foi usada (`nao-usada` nas outras), em `camposDoLog` (`src/routes/chat.ts`).
 - `LLM_MAX_TOKENS` padrão 800: com 400, respostas longas cortavam a saída estruturada.
 - O índice dos embeddings tem só pergunta principal e variações (sem a resposta aprovada).
 - A camada 7 tira a saudação do começo da resposta do Claude quando a conversa já começou (`removerSaudacaoInicial`).

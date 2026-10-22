@@ -48,6 +48,11 @@ export const DADO_PESSOAL: RegExp[] = [
   /\bquantas horas (eu )?tenho (no|de) banco\b/,
   /\b(meus )?descontos? do (meu )?mes\b/,
   /\bmeus descontos\b/,
+  // Salário, 13º, PLR e adiantamento (o "º" vira espaço na normalização: "13º" fica "13")
+  /\bsalario\b/,
+  /\b(decimo terceiro|13 salario|(de|do|o|meu) 13)\b/,
+  /\b(plr|participacao nos lucros)\b/,
+  /\badiantamento\b/,
 ];
 
 export function casaAlguma(texto: string, padroes: RegExp[]): boolean {

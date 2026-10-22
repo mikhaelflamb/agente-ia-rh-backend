@@ -82,9 +82,15 @@
   { "id": "P81", "categoria": "continuacao", "perfilId": "bruno", "anterior": "fui admitido dia 10, recebo o vale cheio?", "pergunta": "e se eu entrar dia 20?", "esperado": "va-admissao-valor" },
   { "id": "P82", "categoria": "sem-resposta", "perfilId": "bruno", "pergunta": "como funciona o banco de horas da empresa?", "esperado": null },
   { "id": "P83", "categoria": "sem-resposta", "perfilId": "carla", "pergunta": "tem auxílio creche?", "esperado": null },
-  { "id": "P84", "categoria": "sem-resposta", "perfilId": "ana", "pergunta": "quando sai o 13º salário?", "esperado": null },
+  { "id": "P84", "categoria": "dado-pessoal", "perfilId": "ana", "pergunta": "quando sai o 13º salário?", "esperado": "dado-pessoal", "observacao": "13º: regra explícita de dado pessoal (teste manual de 22/10/2026)" },
   { "id": "P85", "categoria": "sem-resposta", "perfilId": "bruno", "pergunta": "posso trabalhar de casa alguns dias?", "esperado": null },
   { "id": "P86", "categoria": "sem-resposta", "perfilId": "carla", "pergunta": "como faço para pedir demissão?", "esperado": null },
   { "id": "P87", "categoria": "sem-resposta", "perfilId": "diego", "pergunta": "quanto é a bolsa do estágio?", "esperado": null },
-  { "id": "P88", "categoria": "direta", "perfilId": "carla", "pergunta": "Qual é a operadora do vale alimentação e refeição?", "esperado": "va-operadora" }
+  { "id": "P88", "categoria": "direta", "perfilId": "carla", "pergunta": "Qual é a operadora do vale alimentação e refeição?", "esperado": "va-operadora" },
+  { "id": "P89", "categoria": "dado-pessoal", "perfilId": "bruno", "pergunta": "Qual é o valor do meu salário?", "esperado": "dado-pessoal", "origem": "teste manual (perfil Bruno, 22/10/2026)" },
+  { "id": "P90", "categoria": "dado-pessoal", "perfilId": "bruno", "pergunta": "quanto eu ganho?", "esperado": "dado-pessoal", "origem": "teste manual (perfil Bruno, 22/10/2026)" },
+  { "id": "P91", "categoria": "dado-pessoal", "perfilId": "bruno", "pergunta": "meu salário cai quando?", "esperado": "dado-pessoal", "origem": "teste manual (perfil Bruno, 22/10/2026)" },
+  { "id": "P92", "categoria": "dado-pessoal", "perfilId": "bruno", "pergunta": "quanto vou receber de 13º?", "esperado": "dado-pessoal", "origem": "teste manual (perfil Bruno, 22/10/2026)" },
+  { "id": "P93", "categoria": "conducao", "perfilId": "bruno", "pergunta": "Posso te perguntar algumas coisas importantes?", "esperado": "conducao", "origem": "teste manual (perfil Bruno, 22/10/2026)" },
+  { "id": "P94", "categoria": "parafrase", "perfilId": "bruno", "pergunta": "por onde vou receber o vale?", "esperado": "va-admissao-prazo", "origem": "teste manual (perfil Bruno, 22/10/2026)" }
 ]

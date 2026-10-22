@@ -249,7 +249,16 @@ Gerais
 - **CT-119** Resposta cortada pelo `max_tokens` vira sem certeza com aviso próprio; o padrão de 800 tokens comporta as respostas da base.
 - **CT-120** De ponta a ponta, com o Claude real, as perguntas sem resposta terminam na camada 8 e as com resposta recebem o item certo, com o custo da rodada medido.
 
-### 5.15 Apoio à demonstração (simulador)
+### 5.15 Correções do teste manual
+
+- **CT-121** Pergunta de dado pessoal (salário, "quanto eu ganho", salário do mês, 13º, PLR, adiantamento) recebe a mensagem padrão na camada 4, sem lacuna e nunca a resposta aprovada de um benefício; a pergunta que cita o tema da base ("o vale é descontado no contracheque?") continua na base.
+- **CT-122** A camada 6 só devolve resposta pronta quando a pergunta cita o tema do item (termos de `temas.json`); sem o tema, a pergunta vai para a camada 7.
+- **CT-123** Pedido de permissão para perguntar, com quantidade e adjetivos ("posso te perguntar algumas coisas importantes?"), é condução: convite, sem lacuna e sem contar para o transbordo; com assunto, segue para a busca.
+- **CT-124** O prompt da camada 7 traz as regras de contas, lista de benefícios, palavras da base e desconto ambíguo.
+- **CT-125** "por onde vou receber o vale?" leva o item do cartão (va-admissao-prazo) aos trechos enviados ao Claude.
+- **CT-126** O log de cada mensagem só registra `modoLlm` e tokens quando a camada 7 é usada (`nao-usada` nas demais).
+
+### 5.16 Apoio à demonstração (simulador)
 
 - **CT-98** O simulador mostra cada resposta num balão e, com `respostas: []`, mostra só a mensagem do colaborador.
 - **CT-99** Com a API fora do ar, o simulador avisa e volta sozinho em até 15 s depois que ela responde.
@@ -285,6 +294,7 @@ Os riscos R-01 a R-12 estão em [01-revisao-do-recurso.md](01-revisao-do-recurso
 | R-08 Política da Meta | CT-77, CT-78, CT-96 (um balão por resposta, custo) | Média |
 | R-09 Busca lexical | CT-37, CT-44 | Média |
 | R-10 Excesso de transbordos | CT-24, CT-28, CT-31, CT-57 a CT-59 | Média |
+| R-13 Dado pessoal respondido com item de benefício (tratado) | CT-28, CT-118, CT-121, CT-122 | Alta |
 
 ### 7.2 Riscos de projeto
 

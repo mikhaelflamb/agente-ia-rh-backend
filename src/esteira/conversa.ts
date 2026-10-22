@@ -1,4 +1,5 @@
-import { tokenizar } from './normalizar.js';
+import { temas } from '../data/carregar.js';
+import { normalizarTexto, tokenizar } from './normalizar.js';
 
 // Sinais do contexto da conversa, usados pelas camadas 6 e 7. Recebem o texto normalizado.
 
@@ -52,4 +53,20 @@ export function removerSaudacaoInicial(texto: string, nome?: string): string {
   const sem = texto.replace(saudacao, '');
   if (sem === texto || sem.trim() === '') return texto;
   return sem.charAt(0).toUpperCase() + sem.slice(1);
+}
+
+// Termos de cada tema (temas.json), normalizados uma vez
+const termosPorTema = new Map(
+  temas.map((tema) => [tema.nome, (tema.termos ?? []).map((termo) => normalizarTexto(termo))] as const),
+);
+
+/**
+ * A pergunta cita o tema? Com nomeTema, só os termos daquele tema; sem ele, de qualquer tema da base.
+ * Tema sem termos cadastrados não trava (devolve true).
+ */
+export function mencionaTema(texto: string, nomeTema?: string): boolean {
+  const termos = nomeTema ? termosPorTema.get(nomeTema) : [...termosPorTema.values()].flat();
+  if (!termos || (nomeTema && termos.length === 0)) return true;
+  const comEspacos = ` ${texto} `;
+  return termos.some((termo) => comEspacos.includes(` ${termo} `));
 }
