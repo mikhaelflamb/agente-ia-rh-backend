@@ -41,6 +41,7 @@ export interface SaidaChat {
   confianca?: number;
   itensUsados?: { id: string; tema: string; perguntaPrincipal: string }[];
   transbordo: boolean;
+  alerta: boolean;
   custo: { mensagensBot: number; llmUsd: number };
   llm: InfoLlm;
 }
@@ -141,6 +142,7 @@ export async function processarMensagem(entrada: {
       perguntaPrincipal,
     })),
     transbordo: resultado.transbordo ?? false,
+    alerta: resultado.alerta ?? false,
     custo: { mensagensBot: respostas.length, llmUsd: custoLlmUsd },
     // Sem chamada ao gerador nesta mensagem, informa só o modo configurado
     llm: llm ?? { modo: gerador.modo },

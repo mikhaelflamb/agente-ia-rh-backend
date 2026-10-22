@@ -9,6 +9,13 @@ export interface Troca {
   respostas: string[];
 }
 
+/** Mensagem do atendente humano (simulado na demonstração) */
+export interface MensagemAtendente {
+  autor: 'atendente';
+  texto: string;
+  horario: string;
+}
+
 export interface Sessao {
   id: string;
   perfilId: string;
@@ -25,6 +32,8 @@ export interface Sessao {
   perguntaPendente?: string;
   /** Horários das mensagens do último minuto (controle de excesso) */
   mensagensRecentes: number[];
+  /** Respostas do atendente durante o transbordo */
+  mensagensAtendente: MensagemAtendente[];
 }
 
 const EXPIRACAO_MS = 2 * 60 * 60 * 1000;
@@ -60,6 +69,7 @@ export function obterOuCriarSessao(perfilId: string, sessaoId?: string): Sessao 
     ultimoUso: agora,
     confirmacaoPedida: false,
     mensagensRecentes: [],
+    mensagensAtendente: [],
   };
   sessoes.set(nova.id, nova);
   return nova;
@@ -72,4 +82,8 @@ export function registrarTroca(sessao: Sessao, troca: Troca) {
 
 export function apagarSessao(sessaoId: string): boolean {
   return sessoes.delete(sessaoId);
+}
+
+export function obterSessao(sessaoId: string): Sessao | undefined {
+  return sessoes.get(sessaoId);
 }

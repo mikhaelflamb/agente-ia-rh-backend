@@ -73,13 +73,13 @@ Cada mensagem passa pelas camadas em ordem. A primeira que resolver responde, e 
 | Camada | O que faz | Arquivo |
 | --- | --- | --- |
 | 1. Recepção e controle | Recusa mensagem vazia, com mais de 500 caracteres ou mais de 10 por minuto | `src/esteira/camadas/camada1-controle.ts` |
-| 2. Identificação | Bloqueia número não cadastrado; pede data de nascimento e 3 primeiros dígitos do CPF; bloqueia após 3 erros | `src/esteira/camadas/camada2-identificacao.ts` |
-| 3. Atendimento humano ativo | Com atendente na conversa, só encaminha; "encerrar atendimento" volta ao bot | `src/esteira/camadas/camada3-atendente.ts` |
-| 4. Comandos e mensagens padrão | Saudação, agradecimento, pedido de atendente (transbordo) e "sair" | `src/esteira/camadas/camada4-comandos.ts` |
+| 2. Identificação | Bloqueia número não cadastrado; pede data de nascimento e 3 primeiros dígitos do CPF; bloqueia após 3 erros. Mensagem sem cara de confirmação (sem data nem 3 dígitos) não conta tentativa: vira a dúvida pendente e o bot pede os dados de novo | `src/esteira/camadas/camada2-identificacao.ts` |
+| 3. Atendimento humano ativo | Com atendente na conversa, só encaminha; "encerrar atendimento" volta ao bot. Ofensa, assédio e burla geram alerta ao RH (`alerta: true`), mas a mensagem segue para o atendente | `src/esteira/camadas/camada3-atendente.ts` |
+| 4. Comandos e mensagens padrão | Saudação, agradecimento, frases de condução ("tenho outra dúvida", "ok"), pedido de atendente (transbordo) e "sair" | `src/esteira/camadas/camada4-comandos.ts` |
 | 5. Filtro de segurança | Ofensas, tentativas de burla e assuntos fora de escopo (listas em `src/esteira/listas-seguranca.ts`) | `src/esteira/camadas/camada5-seguranca.ts` |
 | 6. Respostas aprovadas | Busca a resposta aprovada mais parecida entre os itens liberados para o perfil | `src/esteira/camadas/camada6-aprovadas.ts` |
 | 7. Resposta gerada | Claude (ou roteirizado) a partir dos itens mais próximos; confiança abaixo de 0.5 segue para a 8 | `src/esteira/camadas/camada7-gerada.ts` |
-| 8. Sem certeza | Registra a lacuna e oferece atendente; na segunda vez seguida, faz transbordo | `src/esteira/camadas/camada8-sem-certeza.ts` |
+| 8. Sem certeza | Registra a lacuna e oferece atendente; na segunda vez seguida, faz transbordo. Mensagem com menos de 3 palavras significativas só pede mais detalhes | `src/esteira/camadas/camada8-sem-certeza.ts` |
 
 Arquivos de apoio: `busca.ts` (similaridade), `gerador.ts` e `gerador-claude.ts` (camada 7), `prompt-sistema.ts`, `orcamento.ts`, `sessoes.ts`, `registros.ts` (alertas e lacunas), `normalizar.ts` e `mensagens.ts`.
 
@@ -95,6 +95,7 @@ Todos ficam sob o prefixo `/api`. Os erros sempre voltam em JSON, no formato `{ 
 | GET | `/temas` | Os 9 temas, em ordem, com a situação de cada um |
 | POST | `/chat` | Passa a mensagem pela esteira e devolve a resposta do bot |
 | POST | `/chat/reiniciar` | Apaga uma sessão |
+| POST | `/chat/atendente` | **Só para a demonstração:** simula o atendente humano. Veja abaixo |
 | GET | `/alertas` | Alertas de identificação, conduta e burla, mais recentes primeiro |
 | GET | `/lacunas` | Perguntas sem resposta, mais recentes primeiro |
 
@@ -140,8 +141,28 @@ Invoke-RestMethod "$api/lacunas"
 | `confianca` | De 0 a 1, nas camadas 6 a 8 |
 | `itensUsados` | Itens da base usados na resposta |
 | `transbordo` | `true` quando a conversa foi passada para um atendente |
+| `alerta` | `true` quando a mensagem gerou um alerta de conduta ou burla ao RH |
 | `custo` | `mensagensBot` (balões enviados) e `llmUsd` (custo real do Claude) |
 | `llm` | `modo` (`claude`, `roteirizado`, `fallback` ou `orcamento-esgotado`) e, quando houve chamada, modelo e tokens |
+
+### Simulação do atendente (`/chat/atendente`)
+
+Esta rota existe só para simular o atendente humano na demonstração. Em produção, quem responde é a equipe de Pessoas, pela ferramenta de atendimento. Ela funciona apenas com a sessão em `com-atendente`; fora disso, devolve 409.
+
+| Corpo | Efeito |
+| --- | --- |
+| `{ "sessaoId": "...", "acao": "responder", "mensagem": "Olá! Vou verificar." }` | Guarda a mensagem na sessão com autor `atendente` e a devolve |
+| `{ "sessaoId": "...", "acao": "encerrar" }` | Volta a sessão para `identificado` e devolve a mensagem do bot "O atendimento foi encerrado. Se precisar, é só escrever sua dúvida." |
+
+A resposta tem o formato `{ sessaoId, estadoSessao, mensagem: { autor, texto, horario } }`.
+
+```powershell
+$corpo = @{ sessaoId = $r.sessaoId; acao = 'responder'; mensagem = 'Olá! Vou verificar.' } | ConvertTo-Json
+Invoke-RestMethod "$api/chat/atendente" -Method Post -ContentType 'application/json' -Body $corpo
+
+$corpo = @{ sessaoId = $r.sessaoId; acao = 'encerrar' } | ConvertTo-Json
+Invoke-RestMethod "$api/chat/atendente" -Method Post -ContentType 'application/json' -Body $corpo
+```
 
 ## Claude na camada 7
 

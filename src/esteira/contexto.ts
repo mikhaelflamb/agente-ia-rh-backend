@@ -25,6 +25,8 @@ export interface Contexto {
 export interface Resultado {
   respostas: string[];
   transbordo?: boolean;
+  /** Gerou um alerta ao RH (conduta ou burla) */
+  alerta?: boolean;
   confianca?: number;
   itensUsados?: ItemBase[];
   /** Pergunta a ser passada de novo pela esteira logo após esta resposta */
