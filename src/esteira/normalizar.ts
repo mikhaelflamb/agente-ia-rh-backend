@@ -27,3 +27,8 @@ export function tokenizar(texto: string): string[] {
     .split(' ')
     .filter((token) => token !== '' && !STOPWORDS.has(token));
 }
+
+/** Pergunta de conteúdo: pelo menos 3 palavras significativas depois das stopwords */
+export function pareceConteudo(texto: string): boolean {
+  return tokenizar(texto).length >= 3;
+}

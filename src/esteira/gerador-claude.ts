@@ -7,6 +7,7 @@ import {
   type GeradorResposta,
   type InfoLlm,
   type ModoLlm,
+  type OpcoesGeracao,
   type RespostaGerada,
 } from './gerador.js';
 import type { OrcamentoDiario } from './orcamento.js';
@@ -79,6 +80,7 @@ export function montarMensagem(
   perfil: PerfilCadastrado,
   itens: ItemRelevante[],
   historico: Troca[],
+  opcoes: OpcoesGeracao = {},
 ): string {
   const perfilResumido = [
     `Primeiro nome: ${perfil.primeiroNome}`,
@@ -107,6 +109,12 @@ export function montarMensagem(
     `<trechos>\n${trechos || '(nenhum trecho encontrado)'}\n</trechos>`,
     `<conversa>\n${conversa || '(início da conversa)'}\n</conversa>`,
     `<pergunta>\n${pergunta}\n</pergunta>`,
+    // A confirmação dos dados vai no mesmo balão e já chama a pessoa pelo nome
+    ...(opcoes.semNome
+      ? [
+          `<instrucao>\nA resposta vai logo depois de "Obrigado, ${perfil.primeiroNome}! Dados confirmados." na mesma mensagem: não comece com o nome nem com saudação.\n</instrucao>`,
+        ]
+      : []),
   ].join('\n\n');
 }
 
@@ -154,8 +162,9 @@ export class GeradorClaude implements GeradorResposta {
     perfil: PerfilCadastrado,
     itens: ItemRelevante[],
     historico: Troca[],
+    opcoes: OpcoesGeracao = {},
   ): Promise<RespostaGerada> {
-    const args = [pergunta, perfil, itens, historico] as const;
+    const args = [pergunta, perfil, itens, historico, opcoes] as const;
     const { cliente, modelo, maxTokens, timeoutMs, precos, orcamento } = this.opcoes;
 
     if (orcamento.esgotado()) {
@@ -178,7 +187,7 @@ export class GeradorClaude implements GeradorResposta {
           tool_choice: { type: 'tool', name: FERRAMENTA.name },
           // Uso forçado de ferramenta exige o thinking desligado
           thinking: { type: 'disabled' },
-          messages: [{ role: 'user', content: montarMensagem(pergunta, perfil, itens, historico) }],
+          messages: [{ role: 'user', content: montarMensagem(pergunta, perfil, itens, historico, opcoes) }],
         },
         { signal: controle.signal, maxRetries: 0 },
       );

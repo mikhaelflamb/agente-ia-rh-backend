@@ -61,7 +61,7 @@ interface Rodada {
   custoLlmUsd: number;
 }
 
-async function rodarCamadas(perfil: Perfil, sessao: Sessao, mensagem: string): Promise<Rodada> {
+async function rodarCamadas(perfil: Perfil, sessao: Sessao, mensagem: string, semNome = false): Promise<Rodada> {
   let ranking: ItemRelevante[] | undefined;
   const itensPerfil = itensParaPerfil(perfil, todosItens);
   const contexto: Contexto = {
@@ -69,6 +69,7 @@ async function rodarCamadas(perfil: Perfil, sessao: Sessao, mensagem: string): P
     sessao,
     mensagem,
     texto: normalizarTexto(mensagem),
+    semNome,
     gerador,
     ranking: () => (ranking ??= ranquear(mensagem, itensPerfil)),
     custoLlmUsd: 0,
@@ -114,8 +115,10 @@ export async function processarMensagem(entrada: {
   // Dúvida guardada antes da identificação: responde logo depois da confirmação
   const pendente = rodada.resultado.reprocessar;
   if (pendente) {
-    rodada = await rodarCamadas(perfil, sessao, pendente);
-    respostas = [...respostas, ...rodada.resultado.respostas];
+    rodada = await rodarCamadas(perfil, sessao, pendente, true);
+    // A confirmação vai no mesmo balão da resposta: cada balão é uma mensagem cobrada no WhatsApp
+    const [primeira, ...demais] = rodada.resultado.respostas;
+    respostas = [`${respostas[0]} ${primeira}`, ...demais];
     llm = rodada.llm ?? llm;
     custoLlmUsd += rodada.custoLlmUsd;
   }

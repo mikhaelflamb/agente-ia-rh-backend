@@ -12,6 +12,8 @@ export interface Contexto {
   mensagem: string;
   /** Mensagem normalizada (minúsculas, sem acentos e sem pontuação) */
   texto: string;
+  /** A resposta vai no mesmo balão da confirmação, que já chama a pessoa pelo nome */
+  semNome: boolean;
   gerador: GeradorResposta;
   /** Itens ordenados por similaridade com a mensagem (calculado uma vez, quando pedido) */
   ranking: () => ItemRelevante[];
