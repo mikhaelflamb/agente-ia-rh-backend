@@ -1,4 +1,5 @@
 import { buscarPerfil, itens as todosItens } from '../data/carregar.js';
+import { env } from '../env.js';
 import { itensParaPerfil } from '../dominio/filtro.js';
 import type { Perfil } from '../dominio/tipos.js';
 import { ranquear, type ItemRelevante } from './busca.js';
@@ -72,9 +73,22 @@ async function rodarCamadas(perfil: Perfil, sessao: Sessao, mensagem: string, se
     texto: normalizarTexto(mensagem),
     semNome,
     gerador,
-    ranking: () => (ranking ??= ranquear(mensagem, itensPerfil)),
+    ranking: () => (ranking ??= buscarComContexto()),
+    rankingComContexto: false,
     custoLlmUsd: 0,
   };
+
+  // Similaridade baixa: tenta de novo juntando a pergunta anterior do colaborador
+  function buscarComContexto(): ItemRelevante[] {
+    const direto = ranquear(mensagem, itensPerfil);
+    if ((direto[0]?.similaridade ?? 0) >= env.LIMIAR_GERADA) return direto;
+    const anterior = sessao.historico.filter((troca) => troca.pergunta !== MENSAGEM_OMITIDA).at(-1)?.pergunta;
+    if (!anterior) return direto;
+    const juntando = ranquear(`${anterior} ${mensagem}`, itensPerfil);
+    if ((juntando[0]?.similaridade ?? 0) < env.LIMIAR_GERADA) return direto;
+    contexto.rankingComContexto = true;
+    return juntando;
+  }
 
   const trilha: PassoTrilha[] = [];
   let resolvida: { resultado: Resultado; camada: number } | undefined;
@@ -92,6 +106,20 @@ async function rodarCamadas(perfil: Perfil, sessao: Sessao, mensagem: string, se
 
   if (!resolvida) throw new Error('Nenhuma camada resolveu a mensagem');
   return { ...resolvida, trilha, llm: contexto.llm, custoLlmUsd: contexto.custoLlmUsd };
+}
+
+/** Guarda o tema da última resposta resolvida, para a próxima mensagem poder continuar nele */
+function lembrarResposta(sessao: Sessao, camada: number, resultado: Resultado) {
+  const itensUsados = resultado.itensUsados ?? [];
+  if ((camada === 6 || camada === 7) && !resultado.transbordo && itensUsados.length > 0) {
+    sessao.ultimaResposta = {
+      tema: resultado.tema ?? itensUsados[0].tema,
+      itensUsados,
+      confianca: resultado.confianca ?? 0,
+    };
+  } else if (camada === 8 || resultado.transbordo) {
+    sessao.ultimaResposta = undefined;
+  }
 }
 
 /** Passa a mensagem pela esteira de 8 camadas e devolve a resposta do bot */
@@ -129,6 +157,7 @@ export async function processarMensagem(entrada: {
   registrarTroca(sessao, { pergunta, respostas });
 
   const { resultado } = rodada;
+  lembrarResposta(sessao, rodada.camada, resultado);
   return {
     sessaoId: sessao.id,
     respostas,

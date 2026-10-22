@@ -17,6 +17,10 @@ export interface Contexto {
   gerador: GeradorResposta;
   /** Itens ordenados por similaridade com a mensagem (calculado uma vez, quando pedido) */
   ranking: () => ItemRelevante[];
+  /** A busca só achou itens juntando a pergunta anterior do colaborador à atual */
+  rankingComContexto: boolean;
+  /** Item achado pela camada 6 numa pergunta sobre o caso da pessoa, para a camada 7 aplicar */
+  principal?: ItemBase;
   /** Preenchido pela camada 7 quando o gerador é chamado */
   llm?: InfoLlm;
   custoLlmUsd: number;
@@ -29,6 +33,7 @@ export interface Resultado {
   alerta?: boolean;
   confianca?: number;
   itensUsados?: ItemBase[];
+  tema?: string;
   /** Pergunta a ser passada de novo pela esteira logo após esta resposta */
   reprocessar?: string;
 }

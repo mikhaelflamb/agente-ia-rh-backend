@@ -345,6 +345,46 @@ describe('camadas 6 e 7: respostas', () => {
   });
 });
 
+describe('contexto da conversa e caso da pessoa', () => {
+  const OUTRA_DUVIDA = 'Queria tirar uma outra dúvida';
+  const ENTREI = 'Entrei no dia 10. Quando vou receber o valor cheio?';
+  const COMO_FALEI = 'Como falei, eu entrei no dia 10. Neste caso, quanto eu receberia?';
+
+  it('a conversa do teste real não cai na camada 8 e aplica o item de admissão', async () => {
+    const sessaoId = await identificar('bruno');
+    expect((await enviar('bruno', 'qual o valor do vale?', sessaoId)).camada).toBe(6);
+
+    const convite = await enviar('bruno', OUTRA_DUVIDA, sessaoId);
+    expect(convite.camada).toBe(7);
+    expect(convite.respostas[0]).toBe('Claro, Bruno! Pode mandar a sua dúvida.');
+
+    const entrei = await enviar('bruno', ENTREI, sessaoId);
+    expect(entrei.camada).toBe(7);
+    expect(ids(entrei)).toContain('va-admissao-valor');
+
+    const comoFalei = await enviar('bruno', COMO_FALEI, sessaoId);
+    expect(comoFalei.camada).toBe(7);
+    expect(ids(comoFalei)).toContain('va-admissao-valor');
+  });
+
+  it('"queria tirar uma outra dúvida" logo no início convida, sem lacuna nem transbordo', async () => {
+    const sessaoId = await identificar('carla');
+    const saida = await enviar('carla', OUTRA_DUVIDA, sessaoId);
+    expect(saida.camada).toBe(7);
+    expect(saida.transbordo).toBe(false);
+    await enviar('carla', 'como funciona o vale transporte?', sessaoId);
+    expect((await enviar('carla', OUTRA_DUVIDA, sessaoId)).transbordo).toBe(false);
+    const lacunas = await listar<{ pergunta: string }>('/api/lacunas');
+    expect(lacunas.some((lacuna) => lacuna.pergunta === OUTRA_DUVIDA)).toBe(false);
+  });
+
+  it('pergunta genérica continua na camada 6', async () => {
+    const sessaoId = await identificar('bruno');
+    await enviar('bruno', ENTREI, sessaoId);
+    expect((await enviar('bruno', 'qual o valor do vale?', sessaoId)).camada).toBe(6);
+  });
+});
+
 describe('camada 8: sem certeza', () => {
   it('tema sem conteúdo registra lacuna', async () => {
     const saida = await perguntar('bruno', 'como funciona o vale transporte?');

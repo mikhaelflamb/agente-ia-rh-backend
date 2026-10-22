@@ -224,6 +224,7 @@ export class GeradorClaude implements GeradorResposta {
       texto: saida.data.resposta,
       confianca: saida.data.confianca,
       itensUsados: saida.data.itensUsados.flatMap((id) => porId.get(id) ?? []),
+      tema: saida.data.tema,
       llm,
       custoUsd,
     };
