@@ -2,6 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import type { PerfilCadastrado } from '../dominio/tipos.js';
 import type { ItemRelevante } from './busca.js';
+import { TEMAS_SEM_LACUNA } from './conversa.js';
 import {
   GeradorRoteirizado,
   type GeradorResposta,
@@ -219,11 +220,23 @@ export class GeradorClaude implements GeradorResposta {
       return { texto: '', confianca: 0, itensUsados: [], llm, custoUsd };
     }
 
-    const porId = new Map(itens.map(({ item }) => [item.id, item]));
+    // Condução, fora de escopo e dado pessoal não usam a base: a camada 7 responde com o texto fixo
+    if (TEMAS_SEM_LACUNA.has(saida.data.tema)) {
+      return { texto: '', confianca: saida.data.confianca, itensUsados: [], tema: saida.data.tema, llm, custoUsd };
+    }
+
+    // Toda resposta precisa citar ao menos um trecho enviado nesta chamada, e só trechos enviados
+    const enviados = new Map(itens.slice(0, MAX_ITENS).map(({ item }) => [item.id, item]));
+    const ids = saida.data.itensUsados;
+    if (ids.length === 0 || ids.some((id) => !enviados.has(id))) {
+      this.registro.warn('[camada 7] Claude devolveu uma resposta sem base; tratando como sem certeza');
+      return { texto: '', confianca: 0, itensUsados: [], llm, custoUsd };
+    }
+
     return {
       texto: saida.data.resposta,
       confianca: saida.data.confianca,
-      itensUsados: saida.data.itensUsados.flatMap((id) => porId.get(id) ?? []),
+      itensUsados: ids.flatMap((id) => enviados.get(id) ?? []),
       tema: saida.data.tema,
       llm,
       custoUsd,

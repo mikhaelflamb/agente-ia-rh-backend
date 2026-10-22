@@ -242,11 +242,12 @@
       "meu plano é apartamento?",
       "quanto desconta o plano do salario"
     ],
-    "respostaAprovada": "O seu plano é o NQC3 Nacional Apartamento, da Bradesco Seguros. A mensalidade é de R$ 490,93, com desconto de 25%.",
+    "respostaAprovada": "O seu plano é o NQC3 Nacional Apartamento, da Bradesco Seguros. A mensalidade é de R$ 490,93, e a participação do colaborador é de 25% (regra a confirmar com o RH).",
     "publico": { "niveis": ["gerente", "coordenador"], "contratos": ["PJ"] },
     "sensivel": false,
     "responsavelRevisao": "RH, Departamento Pessoal",
-    "revisadoEm": "2026-10-21"
+    "revisadoEm": "2026-10-21",
+    "observacao": "a validar: confirmar se é participação do colaborador ou subsídio da empresa"
   },
   {
     "id": "ps-sem-plano",

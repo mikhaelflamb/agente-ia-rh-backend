@@ -6,6 +6,10 @@ import type { PerfilCadastrado } from '../src/dominio/tipos.js';
 import { ranquear } from '../src/esteira/busca.js';
 import { calcularCustoUsd, GeradorClaude, type OpcoesClaude } from '../src/esteira/gerador-claude.js';
 import { OrcamentoDiario } from '../src/esteira/orcamento.js';
+import { camada7Gerada } from '../src/esteira/camadas/camada7-gerada.js';
+import type { Contexto } from '../src/esteira/contexto.js';
+import { normalizarTexto } from '../src/esteira/normalizar.js';
+import { obterOuCriarSessao } from '../src/esteira/sessoes.js';
 
 const PRECOS = { entrada: 0.1, saida: 0.5, cacheLeitura: 0.01, cacheEscrita: 0.125 };
 
@@ -48,7 +52,7 @@ const valido = {
   resposta: 'Bruno, no mês da admissão o vale é proporcional.',
   tema: 'Vale Alimentação / Refeição',
   confianca: 0.9,
-  itensUsados: ['va-admissao-valor', 'id-inexistente'],
+  itensUsados: ['va-admissao-valor'],
 };
 
 describe('GeradorClaude', () => {
@@ -93,6 +97,32 @@ describe('GeradorClaude', () => {
     expect(resposta.confianca).toBe(0.9);
     expect(resposta.itensUsados.map((item) => item.id)).toEqual(['va-admissao-valor']);
     expect(resposta.llm).toMatchObject({ modo: 'claude', tokensEntrada: 3500, tokensSaida: 250 });
+  });
+
+  it.each([
+    ['vazio', []],
+    ['com id que não foi enviado', ['va-admissao-valor', 'id-inexistente']],
+  ])('itensUsados %s vira sem certeza (resposta sem base)', async (_caso, ids) => {
+    const avisos: string[] = [];
+    const { gerador } = montar(async () => mensagemComFerramenta({ ...valido, itensUsados: ids }), {
+      registro: { warn: (mensagem) => avisos.push(mensagem) },
+    });
+    const resposta = await gerador.gerar(pergunta, bruno, candidatos, []);
+    expect(resposta.confianca).toBe(0);
+    expect(avisos.some((aviso) => aviso.includes('resposta sem base'))).toBe(true);
+  });
+
+  it('a observação dos itens não vai no prompt', async () => {
+    const plano = buscarPerfil('carla') as PerfilCadastrado;
+    const itensPlano = ranquear('qual meu plano de saúde?', itensParaPerfil(plano, itens));
+    expect(itensPlano[0].item.observacao).toBeTruthy();
+    const { gerador, mock } = montar(async () => mensagemComFerramenta(valido));
+    await gerador.gerar('qual meu plano de saúde?', plano, itensPlano, []);
+    const params = mock.mock.calls[0][0] as Anthropic.MessageCreateParamsNonStreaming;
+    const texto = JSON.stringify(params);
+    expect(texto).toContain(itensPlano[0].item.id);
+    expect(texto).not.toContain('observacao');
+    expect(texto).not.toContain(itensPlano[0].item.observacao);
   });
 
   it('retorno inválido vira sem certeza', async () => {
@@ -157,5 +187,36 @@ describe('GeradorClaude', () => {
     agora = new Date('2026-10-22T00:01:00-03:00');
     const terceira = await gerador.gerar(pergunta, bruno, candidatos, []);
     expect(terceira.llm.modo).toBe('claude');
+  });
+});
+
+describe('camada 7 restrita à base', () => {
+  function contextoPara(mensagem: string, gerador: GeradorClaude): Contexto {
+    const sessao = obterOuCriarSessao(bruno.id);
+    sessao.estado = 'identificado';
+    return {
+      perfil: bruno,
+      sessao,
+      mensagem,
+      texto: normalizarTexto(mensagem),
+      semNome: false,
+      gerador,
+      ranking: () => ranquear(mensagem, itensParaPerfil(bruno, itens)),
+      rankingComContexto: false,
+      custoLlmUsd: 0,
+    };
+  }
+
+  it('pergunta sem item relevante não chama o Claude e segue para a camada 8', async () => {
+    const { gerador, mock } = montar(async () => mensagemComFerramenta(valido));
+    const resultado = await camada7Gerada(contextoPara('como funciona o vale transporte intermunicipal?', gerador));
+    expect(resultado).toBeNull();
+    expect(mock).toHaveBeenCalledTimes(0);
+  });
+
+  it('resposta com itensUsados vazio segue para a camada 8', async () => {
+    const { gerador, mock } = montar(async () => mensagemComFerramenta({ ...valido, itensUsados: [] }));
+    expect(await camada7Gerada(contextoPara(pergunta, gerador))).toBeNull();
+    expect(mock).toHaveBeenCalledTimes(1);
   });
 });
