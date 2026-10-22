@@ -1,6 +1,8 @@
 import { buscarPerfil, itens as todosItens } from '../data/carregar.js';
 import type { Perfil } from '../dominio/tipos.js';
 import { BuscadorTfidf, type Buscador } from '../rag/buscador.js';
+import { ehTrocaDeConteudo, memoriaDa } from '../rag/memoria.js';
+import { precisaReescrever, reescreverPergunta } from '../rag/reescrita.js';
 import type { ItemRelevante } from './busca.js';
 import { camada1Controle } from './camadas/camada1-controle.js';
 import { camada2Identificacao } from './camadas/camada2-identificacao.js';
@@ -42,6 +44,8 @@ export interface SaidaChat {
   estadoSessao: EstadoSessao;
   confianca?: number;
   itensUsados?: { id: string; tema: string; perguntaPrincipal: string }[];
+  /** Pergunta usada na busca quando a mensagem é continuação (reescrita pelo Claude ou concatenada) */
+  perguntaReescrita?: string;
   transbordo: boolean;
   alerta: boolean;
   custo: { mensagensBot: number; llmUsd: number };
@@ -84,6 +88,7 @@ interface Rodada {
   trilha: PassoTrilha[];
   llm?: InfoLlm;
   custoLlmUsd: number;
+  perguntaReescrita?: string;
 }
 
 async function rodarCamadas(
@@ -121,6 +126,7 @@ async function rodarCamadas(
     gerador,
     ranking: () => (ranking ??= buscarComContexto()),
     limiares,
+    memoria: memoriaDa(sessao.id),
     rankingComContexto: false,
     custoLlmUsd: 0,
   };
@@ -128,12 +134,32 @@ async function rodarCamadas(
   // Similaridade baixa: tenta de novo juntando a pergunta anterior do colaborador
   async function buscarComContexto(): Promise<ItemRelevante[]> {
     const direto = await buscarItens(mensagem, perfil);
-    if ((direto[0]?.similaridade ?? 0) >= limiares.gerada) return direto;
+    const melhorDireto = direto[0]?.similaridade ?? 0;
+
+    // Continuação, com chave: o Claude reescreve a pergunta a partir da memória e a busca usa a reescrita
+    if (precisaReescrever(contexto.texto, melhorDireto, limiares.gerada)) {
+      const { memoria } = contexto;
+      const reescrita = await reescreverPergunta(gerador, mensagem, await memoria.trocas(), memoria.resumo);
+      if (reescrita) contexto.custoLlmUsd += reescrita.custoUsd;
+      if (reescrita?.pergunta) {
+        const comReescrita = await buscarItens(reescrita.pergunta, perfil);
+        // Reescrita que não acha nada na base não substitui a busca: segue o caminho sem reescrita
+        if ((comReescrita[0]?.similaridade ?? 0) >= limiares.gerada) {
+          contexto.perguntaReescrita = reescrita.pergunta;
+          contexto.rankingComContexto = true;
+          return comReescrita;
+        }
+      }
+    }
+
+    // Sem chave (ou se a reescrita falhar): similaridade baixa tenta de novo juntando a pergunta anterior
+    if (melhorDireto >= limiares.gerada) return direto;
     const anterior = sessao.historico.filter((troca) => troca.pergunta !== MENSAGEM_OMITIDA).at(-1)?.pergunta;
     if (!anterior) return direto;
     const juntando = await buscarItens(`${anterior} ${mensagem}`, perfil);
     if ((juntando[0]?.similaridade ?? 0) < limiares.gerada) return direto;
     contexto.rankingComContexto = true;
+    contexto.perguntaReescrita = `${anterior} ${mensagem}`;
     return juntando;
   }
 
@@ -152,7 +178,13 @@ async function rodarCamadas(
   }
 
   if (!resolvida) throw new Error('Nenhuma camada resolveu a mensagem');
-  return { ...resolvida, trilha, llm: contexto.llm, custoLlmUsd: contexto.custoLlmUsd };
+  return {
+    ...resolvida,
+    trilha,
+    llm: contexto.llm,
+    custoLlmUsd: contexto.custoLlmUsd,
+    perguntaReescrita: contexto.perguntaReescrita,
+  };
 }
 
 /** Guarda o tema da última resposta resolvida, para a próxima mensagem poder continuar nele */
@@ -205,11 +237,20 @@ export async function processarMensagem(entrada: {
 
   const { resultado } = rodada;
   lembrarResposta(sessao, rodada.camada, resultado);
+
+  // Memória da conversa: só trocas de conteúdo; a dúvida pendente entra no lugar da mensagem de confirmação
+  const perguntaDeConteudo = pendente ?? entrada.mensagem;
+  if (ehTrocaDeConteudo(rodada.camada, resultado, perguntaDeConteudo)) {
+    const troca = { pergunta: perguntaDeConteudo, respostas: resultado.respostas };
+    custoLlmUsd += await memoriaDa(sessao.id).adicionar(troca, gerador.resumir?.bind(gerador));
+  }
+
   return {
     sessaoId: sessao.id,
     respostas,
     camada: rodada.camada,
     trilha: rodada.trilha,
+    perguntaReescrita: rodada.perguntaReescrita,
     estadoSessao: sessao.estado,
     confianca: resultado.confianca,
     itensUsados: resultado.itensUsados?.map(({ id, tema, perguntaPrincipal }) => ({

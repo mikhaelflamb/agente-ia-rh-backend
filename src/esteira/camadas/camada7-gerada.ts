@@ -57,7 +57,12 @@ export const camada7Gerada: Camada = async (contexto) => {
     return null;
   }
 
-  const gerada = await gerador.gerar(mensagem, perfil, candidatos, sessao.historico, { semNome });
+  const { memoria, perguntaReescrita } = contexto;
+  const gerada = await gerador.gerar(mensagem, perfil, candidatos, await memoria.trocas(), {
+    semNome,
+    resumo: memoria.resumo,
+    perguntaReescrita,
+  });
   // O consumo conta mesmo quando a resposta é descartada
   contexto.llm = gerada.llm;
   contexto.custoLlmUsd += gerada.custoUsd;

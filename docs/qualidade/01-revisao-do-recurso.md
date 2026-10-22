@@ -41,6 +41,10 @@ Os dados são fictícios: 5 perfis (`ana`, `bruno`, `carla`, `diego` e `nao-cada
 - A busca é lexical: sinônimos sem palavras em comum não são reconhecidos. As `variacoes` da base compensam isso.
 - A conversa tem contexto: se a busca falha, ela é refeita juntando a pergunta anterior; mensagens como "nesse caso" e "como falei" reaproveitam os itens da última resposta.
 
+### 2.3.1 Memória e reescrita (camada 7)
+
+Atualizado no commit "RAG: memória da conversa e reescrita da pergunta". A camada 7 usa o LangChain (`ChatAnthropic` com saída estruturada). Cada sessão tem uma memória (`InMemoryChatMessageHistory`) só com trocas de conteúdo das camadas 6 a 8, com janela de 6 trocas e resumo das antigas quando há chave. Em continuações, o Claude reescreve a pergunta para a busca (`perguntaReescrita` na resposta do `/api/chat`); sem chave, a esteira concatena a pergunta anterior. O custo soma resposta, reescrita e resumo. Achado: o modelo atual não aceita `temperature`, então a reescrita varia entre execuções (ver `docs/avaliacao/reescrita-continuacoes.md`).
+
 ### 2.4 Identificação e sessão
 
 - O perfil é escolhido no simulador (equivale ao número de telefone no WhatsApp).

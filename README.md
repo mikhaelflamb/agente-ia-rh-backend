@@ -79,6 +79,7 @@ npm run test:rotas       # só os testes de integração das rotas (test/rotas)
 npm run test:cobertura   # cobertura: tabela no terminal e relatório HTML em coverage/index.html
 npm run test:rag         # testes do buscador por embeddings com o modelo real (baixa o modelo na 1ª vez)
 npm run avaliar:busca    # avaliação da busca (hit@1, hit@3, perguntas sem resposta); use RETRIEVER=embeddings para comparar
+                         # -- --categoria continuacao --reescrita compara concatenação e reescrita (chama o Claude)
 ```
 
 - `npm test` sempre usa `RETRIEVER=tfidf` (rápido e sem download). O buscador por embeddings tem um teste com embeddings falsos em `test/buscador.test.ts` e o teste com o modelo real em `test/rag/`, só em `npm run test:rag`.
@@ -166,7 +167,8 @@ Invoke-RestMethod "$api/lacunas"
 | `itensUsados` | Itens da base usados na resposta |
 | `transbordo` | `true` quando a conversa foi passada para um atendente |
 | `alerta` | `true` quando a mensagem gerou um alerta de conduta ou burla ao RH |
-| `custo` | `mensagensBot` (balões enviados) e `llmUsd` (custo real do Claude) |
+| `custo` | `mensagensBot` (balões enviados) e `llmUsd` (custo real do Claude: resposta, reescrita da pergunta e resumo da memória) |
+| `perguntaReescrita` | Só em continuações: a pergunta usada na busca, reescrita pelo Claude ou, sem chave, a pergunta anterior + a atual |
 | `llm` | `modo` (`claude`, `roteirizado`, `fallback` ou `orcamento-esgotado`) e, quando houve chamada, modelo e tokens |
 
 ### Simulação do atendente (`/chat/atendente`)
@@ -190,7 +192,15 @@ Invoke-RestMethod "$api/chat/atendente" -Method Post -ContentType 'application/j
 
 ## Claude na camada 7
 
-Quando a pergunta é parecida com a base, mas não tem resposta aprovada exata, a camada 7 envia ao Claude o perfil resumido (sem CPF nem nascimento), até 4 trechos liberados para o perfil, as últimas 4 trocas (sem as mensagens de identificação) e a pergunta. O Claude responde só com base nesses trechos e devolve uma confiança.
+Quando a pergunta é parecida com a base, mas não tem resposta aprovada exata, a camada 7 envia ao Claude o perfil resumido (sem CPF nem nascimento), até 4 trechos liberados para o perfil, a memória da conversa e a pergunta. O Claude responde só com base nesses trechos e devolve uma confiança.
+
+A chamada usa o LangChain.js: `ChatAnthropic` com `withStructuredOutput` (schema zod com `resposta`, `tema`, `confianca` e `itensUsados`). As travas continuam as mesmas: o Claude só é chamado com item relevante; a resposta só vale se `itensUsados` citar trechos enviados; timeout, limite por minuto, orçamento diário e fallback roteirizado valem para toda chamada. O custo vem do `usage_metadata` de cada resposta.
+
+### Memória da conversa e reescrita da pergunta
+
+- **Memória** (`src/rag/memoria.ts`): um `InMemoryChatMessageHistory` por sessão, só com trocas de conteúdo das camadas 6 a 8. Mensagens de identificação (data e dígitos do CPF), comandos, alertas, mensagens do atendente, condução, fora de escopo e dado pessoal nunca entram; a dúvida enviada antes da identificação entra no lugar da mensagem de confirmação. A janela guarda as últimas 6 trocas; as mais antigas viram um resumo curto feito pelo Claude (com chave) ou são descartadas (sem chave).
+- **Reescrita** (`src/rag/reescrita.ts`): quando a mensagem é continuação ("como falei", "nesse caso", "e quanto", "isso"…) ou tem pronome sem tema próprio, o Claude transforma memória + mensagem numa pergunta completa ("Como falei, entrei dia 10. Quanto recebo?" vira "Fui admitido no dia 10, quanto recebo de vale alimentação no primeiro mês?"), com `max_tokens` 80. A busca usa a pergunta reescrita, e a camada 7 a recebe junto com a original. Reescrita que não alcança o limiar de geração é descartada. Sem chave, a esteira usa a concatenação (pergunta anterior + atual).
+- O `claude-haiku-5-5` não aceita `temperature` ("temperature is deprecated for this model"), por isso a reescrita não usa temperatura 0. Avaliação em `docs/avaliacao/reescrita-continuacoes.md` (`npm run avaliar:busca -- --categoria continuacao --reescrita`, precisa de chave).
 
 ### Ligar e desligar
 

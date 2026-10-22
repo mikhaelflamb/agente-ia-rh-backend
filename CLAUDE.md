@@ -13,6 +13,8 @@ API Fastify + TypeScript da demonstração local de um chatbot de RH para WhatsA
 - Textos fixos do bot só em `src/esteira/mensagens.ts`.
 - Dados de confirmação (CPF, nascimento) nunca saem nas rotas, no log nem no prompt; mensagens da identificação entram no histórico como "(dados de identificação omitidos)".
 - Bloqueio da identificação **por perfil** (no produto, por telefone), em `src/esteira/controle-perfil.ts`: 3 confirmações erradas bloqueiam por `BLOQUEIO_MINUTOS` (padrão 30) em todas as sessões. Sessão nova ou reinício da conversa não libera. O limite de 10 mensagens por minuto também é por perfil. `POST /api/chat/desbloquear` existe só para a demonstração; no produto, quem libera é o RH.
+- Memória da conversa (`src/rag/memoria.ts`) só com trocas de conteúdo das camadas 6 a 8: nunca identificação, comandos, alertas, atendente, condução, fora de escopo ou dado pessoal. Reescrita da pergunta (`src/rag/reescrita.ts`) só em continuações e só com chave; sem chave, concatenação.
+- Camada 7 com LangChain (`ChatAnthropic` + `withStructuredOutput`). Toda chamada ao Claude (resposta, reescrita, resumo) passa por orçamento, limite por minuto e timeout, e o custo vem do `usage_metadata` (que já inclui os tokens de cache em `input_tokens`). O `claude-haiku-5-5` não aceita `temperature`.
 - Busca padrão `RETRIEVER=tfidf` até a avaliação aprovar os embeddings. Os dois buscadores aplicam o filtro de perfil antes da busca, nunca depois.
 - Condução da conversa, fora de escopo e dado pessoal não geram lacuna nem contam para o transbordo automático.
 
@@ -22,7 +24,8 @@ API Fastify + TypeScript da demonstração local de um chatbot de RH para WhatsA
 - `src/esteira/controle-perfil.ts`: tentativas, bloqueio e mensagens por minuto de cada perfil.
 - `src/esteira/conversa.ts`: sinais de continuação, caso específico e temas sem lacuna.
 - `src/rag/`: interface `Buscador` com `BuscadorTfidf` e `BuscadorEmbeddings` (LangChain, `MemoryVectorStore`, modelo e5 local), índice e embeddings. `RETRIEVER` escolhe o buscador; cada um tem os próprios limiares.
-- `src/esteira/gerador.ts`, `gerador-claude.ts`, `prompt-sistema.ts`: camada 7.
+- `src/esteira/gerador.ts`, `gerador-claude.ts`, `prompt-sistema.ts`: camada 7 (resposta, reescrita e resumo).
+- Testes do Claude usam `test/helpers/chat-falso.ts` (modelo de chat falso no formato do LangChain), nunca a rede.
 - `src/routes/`: rotas HTTP. `src/data/`: base, perfis e temas (validados ao subir).
 
 ## Testes e qualidade
