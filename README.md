@@ -66,6 +66,19 @@ Ao subir, a API registra um resumo com a porta, o modo da LLM, o modelo, o orça
 
 Cada mensagem do chat gera uma linha de log com o perfil, a camada, o modo da LLM, os tokens, o custo e a duração. O texto do colaborador aparece só até os 40 primeiros caracteres; dados de confirmação e a chave nunca vão para o log.
 
+## Testes
+
+```powershell
+npm test                 # todos os testes, um por linha, com o resumo no final (sai com código 1 se algo falhar)
+npm run test:rotas       # só os testes de integração das rotas (test/rotas)
+npm run test:cobertura   # cobertura: tabela no terminal e relatório HTML em coverage/index.html
+```
+
+- Os testes de rota usam `buildApp()` e `app.inject()` do Fastify: não sobem servidor, não abrem porta e não acessam a rede.
+- `test/helpers/app.ts` cria um app por arquivo, zera sessões, alertas, lacunas e o orçamento diário antes de cada teste e identifica perfis com a confirmação lida de `src/data/perfis.json`.
+- O `vitest.config.ts` força `ANTHROPIC_API_KEY` vazia, então a camada 7 roda no modo roteirizado. `test/rotas/chat-claude.test.ts` injeta um `GeradorClaude` com o cliente da Anthropic mockado para cobrir o modo `claude`.
+- Há um arquivo por rota em `test/rotas/`, com a lista dos casos cobertos no topo. A meta de cobertura é 80% das linhas de `src/`; abaixo disso, `test:cobertura` falha.
+
 ## Mapa da esteira
 
 Cada mensagem passa pelas camadas em ordem. A primeira que resolver responde, e as seguintes são puladas. A orquestração fica em `src/esteira/pipeline.ts`.

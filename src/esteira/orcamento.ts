@@ -40,6 +40,11 @@ export class OrcamentoDiario {
     return this.gastoHojeUsd() >= this.limiteUsd;
   }
 
+  /** Zera o gasto do dia (usado nos testes) */
+  zerar() {
+    this.gasto = 0;
+  }
+
   somar(usd: number) {
     this.virarDia();
     this.gasto += usd;

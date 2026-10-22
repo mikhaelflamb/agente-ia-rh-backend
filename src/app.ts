@@ -2,6 +2,8 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { env } from './env.js';
 import { registrarTratamentoDeErros } from './erros.js';
+import type { GeradorResposta } from './esteira/gerador.js';
+import { definirGerador } from './esteira/pipeline.js';
 import { healthRoutes } from './routes/health.js';
 import { baseRoutes } from './routes/base.js';
 import { chatRoutes } from './routes/chat.js';
@@ -9,6 +11,8 @@ import { chatRoutes } from './routes/chat.js';
 interface OpcoesApp {
   /** false desliga os logs (usado nos testes) */
   logger?: boolean;
+  /** Gerador da camada 7; sem ele, o padrão pela configuração do .env */
+  gerador?: GeradorResposta;
 }
 
 // Cria e configura a instância do Fastify
@@ -32,6 +36,7 @@ export async function buildApp(opcoes: OpcoesApp = {}) {
             },
   });
 
+  definirGerador(opcoes.gerador);
   registrarTratamentoDeErros(app);
   await app.register(cors, { origin: env.CORS_ORIGIN });
 

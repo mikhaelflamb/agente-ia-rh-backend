@@ -53,7 +53,12 @@ const JANELA_MS = 60 * 1000;
 const MENSAGEM_OMITIDA = '(dados de identificação omitidos)';
 
 // Claude quando houver ANTHROPIC_API_KEY; senão, o roteirizado
-const gerador: GeradorResposta = criarGerador();
+let gerador: GeradorResposta = criarGerador();
+
+/** Troca o gerador da camada 7 (os testes injetam um GeradorClaude com cliente mockado); sem argumento, volta ao padrão */
+export function definirGerador(novo?: GeradorResposta) {
+  gerador = novo ?? criarGerador();
+}
 
 interface Rodada {
   resultado: Resultado;
