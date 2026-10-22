@@ -1,8 +1,7 @@
 import { buscarPerfil, itens as todosItens } from '../data/carregar.js';
-import { env } from '../env.js';
-import { itensParaPerfil } from '../dominio/filtro.js';
 import type { Perfil } from '../dominio/tipos.js';
-import { ranquear, type ItemRelevante } from './busca.js';
+import { BuscadorTfidf, type Buscador } from '../rag/buscador.js';
+import type { ItemRelevante } from './busca.js';
 import { camada1Controle } from './camadas/camada1-controle.js';
 import { camada2Identificacao } from './camadas/camada2-identificacao.js';
 import { camada3Atendente } from './camadas/camada3-atendente.js';
@@ -56,9 +55,27 @@ const MENSAGEM_OMITIDA = '(dados de identificação omitidos)';
 // Claude quando houver ANTHROPIC_API_KEY; senão, o roteirizado
 let gerador: GeradorResposta = criarGerador();
 
+// Busca da esteira (RETRIEVER); o app troca pelo buscador configurado ao subir
+let buscador: Buscador = new BuscadorTfidf();
+
+/** Troca o buscador das camadas 4 a 8 (TF-IDF ou embeddings) */
+export function definirBuscador(novo: Buscador) {
+  buscador = novo;
+}
+
+export function buscadorAtual(): Buscador {
+  return buscador;
+}
+
 /** Troca o gerador da camada 7 (os testes injetam um GeradorClaude com cliente mockado); sem argumento, volta ao padrão */
 export function definirGerador(novo?: GeradorResposta) {
   gerador = novo ?? criarGerador();
+}
+
+/** Todos os itens liberados para o perfil, ordenados pelo buscador configurado */
+async function buscarItens(texto: string, perfil: Perfil): Promise<ItemRelevante[]> {
+  const resultados = await buscador.buscar(texto, perfil, todosItens.length);
+  return resultados.map(({ item, score }) => ({ item, similaridade: score }));
 }
 
 interface Rodada {
@@ -92,8 +109,8 @@ async function rodarCamadas(
     sessao.confirmacaoPedida = false;
   }
 
-  let ranking: ItemRelevante[] | undefined;
-  const itensPerfil = itensParaPerfil(perfil, todosItens);
+  let ranking: Promise<ItemRelevante[]> | undefined;
+  const { limiares } = buscador;
   const contexto: Contexto = {
     perfil,
     sessao,
@@ -103,18 +120,19 @@ async function rodarCamadas(
     mensagensNoMinuto,
     gerador,
     ranking: () => (ranking ??= buscarComContexto()),
+    limiares,
     rankingComContexto: false,
     custoLlmUsd: 0,
   };
 
   // Similaridade baixa: tenta de novo juntando a pergunta anterior do colaborador
-  function buscarComContexto(): ItemRelevante[] {
-    const direto = ranquear(mensagem, itensPerfil);
-    if ((direto[0]?.similaridade ?? 0) >= env.LIMIAR_GERADA) return direto;
+  async function buscarComContexto(): Promise<ItemRelevante[]> {
+    const direto = await buscarItens(mensagem, perfil);
+    if ((direto[0]?.similaridade ?? 0) >= limiares.gerada) return direto;
     const anterior = sessao.historico.filter((troca) => troca.pergunta !== MENSAGEM_OMITIDA).at(-1)?.pergunta;
     if (!anterior) return direto;
-    const juntando = ranquear(`${anterior} ${mensagem}`, itensPerfil);
-    if ((juntando[0]?.similaridade ?? 0) < env.LIMIAR_GERADA) return direto;
+    const juntando = await buscarItens(`${anterior} ${mensagem}`, perfil);
+    if ((juntando[0]?.similaridade ?? 0) < limiares.gerada) return direto;
     contexto.rankingComContexto = true;
     return juntando;
   }

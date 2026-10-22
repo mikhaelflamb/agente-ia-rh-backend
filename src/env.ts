@@ -35,6 +35,12 @@ const envSchema = z.object({
   // Limiares de similaridade da esteira (camadas 6 e 7)
   LIMIAR_APROVADA: z.coerce.number().min(0).max(1).default(0.55),
   LIMIAR_GERADA: z.coerce.number().min(0).max(1).default(0.25),
+  // Busca da esteira: tfidf (lexical) ou embeddings (semântica, LangChain + Transformers.js local)
+  RETRIEVER: z.enum(['tfidf', 'embeddings']).default('tfidf'),
+  EMBEDDINGS_MODELO: z.string().min(1).default('Xenova/multilingual-e5-small'),
+  // Limiares na escala dos embeddings (o cosseno do e5 fica entre 0,85 e 0,96), escolhidos pela avaliação da busca
+  LIMIAR_APROVADA_EMB: z.coerce.number().min(0).max(1).default(0.95),
+  LIMIAR_GERADA_EMB: z.coerce.number().min(0).max(1).default(0.89),
   // Minutos de bloqueio do perfil depois de 3 confirmações erradas
   BLOQUEIO_MINUTOS: z.coerce.number().positive().default(30),
   NODE_ENV: z.string().default('development'),

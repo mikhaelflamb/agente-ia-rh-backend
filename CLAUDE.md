@@ -13,6 +13,7 @@ API Fastify + TypeScript da demonstração local de um chatbot de RH para WhatsA
 - Textos fixos do bot só em `src/esteira/mensagens.ts`.
 - Dados de confirmação (CPF, nascimento) nunca saem nas rotas, no log nem no prompt; mensagens da identificação entram no histórico como "(dados de identificação omitidos)".
 - Bloqueio da identificação **por perfil** (no produto, por telefone), em `src/esteira/controle-perfil.ts`: 3 confirmações erradas bloqueiam por `BLOQUEIO_MINUTOS` (padrão 30) em todas as sessões. Sessão nova ou reinício da conversa não libera. O limite de 10 mensagens por minuto também é por perfil. `POST /api/chat/desbloquear` existe só para a demonstração; no produto, quem libera é o RH.
+- Busca padrão `RETRIEVER=tfidf` até a avaliação aprovar os embeddings. Os dois buscadores aplicam o filtro de perfil antes da busca, nunca depois.
 - Condução da conversa, fora de escopo e dado pessoal não geram lacuna nem contam para o transbordo automático.
 
 ## Mapa do código
@@ -20,12 +21,15 @@ API Fastify + TypeScript da demonstração local de um chatbot de RH para WhatsA
 - `src/esteira/pipeline.ts`: orquestra as 8 camadas (`src/esteira/camadas/`).
 - `src/esteira/controle-perfil.ts`: tentativas, bloqueio e mensagens por minuto de cada perfil.
 - `src/esteira/conversa.ts`: sinais de continuação, caso específico e temas sem lacuna.
+- `src/rag/`: interface `Buscador` com `BuscadorTfidf` e `BuscadorEmbeddings` (LangChain, `MemoryVectorStore`, modelo e5 local), índice e embeddings. `RETRIEVER` escolhe o buscador; cada um tem os próprios limiares.
 - `src/esteira/gerador.ts`, `gerador-claude.ts`, `prompt-sistema.ts`: camada 7.
 - `src/routes/`: rotas HTTP. `src/data/`: base, perfis e temas (validados ao subir).
 
 ## Testes e qualidade
 
-- `npm test`, `npm run test:rotas`, `npm run test:cobertura` (meta de 80% das linhas). Os testes nunca chamam o Claude de verdade.
+- `npm test`, `npm run test:rotas`, `npm run test:cobertura` (meta de 80% das linhas). Os testes nunca chamam o Claude de verdade e usam `RETRIEVER=tfidf`.
+- `npm run test:rag` testa o buscador por embeddings com o modelo real (baixa para `.cache/`).
+- `npm run avaliar:busca` mede a busca sobre `test/avaliacao/perguntas.json`. Antes de trocar o buscador padrão ou mexer em limiares, rode a avaliação e registre em `docs/avaliacao/`. Limiares se escolhem pela distribuição do conjunto, não por pergunta.
 - Testes de rota em `test/rotas/`, um arquivo por rota, com o helper `test/helpers/app.ts`.
 - Documentação de qualidade (ISTQB/ISO 25010) em `docs/qualidade/`. Ao mudar a esteira, as rotas ou a base, atualize o catálogo de testes e a matriz de rastreabilidade.
 - Antes de commitar: `npm run typecheck`, `npm run lint` e `npm test` sem erros.

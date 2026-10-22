@@ -1,4 +1,3 @@
-import { env } from '../../env.js';
 import type { ItemRelevante } from '../busca.js';
 import type { Camada, Contexto } from '../contexto.js';
 import {
@@ -15,10 +14,10 @@ import { mensagens } from '../mensagens.js';
 export const CONFIANCA_MINIMA = 0.5;
 
 /** Itens da base que vão para o gerador; vazio quando nenhum é relevante */
-function escolherCandidatos({ ranking, principal, sessao, texto }: Contexto): ItemRelevante[] {
+async function escolherCandidatos({ ranking, limiares, principal, sessao, texto }: Contexto): Promise<ItemRelevante[]> {
   // Itens sensíveis nunca entram numa resposta gerada
-  const candidatos = ranking().filter(
-    ({ item, similaridade }) => !item.sensivel && similaridade >= env.LIMIAR_GERADA,
+  const candidatos = (await ranking()).filter(
+    ({ item, similaridade }) => !item.sensivel && similaridade >= limiares.gerada,
   );
   if (principal) {
     // O item achado pela camada 6 vai na frente, para a resposta ser aplicada ao caso da pessoa
@@ -49,7 +48,7 @@ export const camada7Gerada: Camada = async (contexto) => {
   if (!perfil.cadastrado) return null;
   const nome = semNome ? undefined : perfil.primeiroNome;
 
-  const candidatos = escolherCandidatos(contexto);
+  const candidatos = await escolherCandidatos(contexto);
   if (candidatos.length === 0) {
     // Mensagem que só anuncia uma nova dúvida: convite fixo, sem chamar o gerador
     if (ehConducao(texto)) {

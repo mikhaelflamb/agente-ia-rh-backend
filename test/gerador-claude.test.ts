@@ -202,7 +202,8 @@ describe('camada 7 restrita à base', () => {
       semNome: false,
       mensagensNoMinuto: 1,
       gerador,
-      ranking: () => ranquear(mensagem, itensParaPerfil(bruno, itens)),
+      ranking: async () => ranquear(mensagem, itensParaPerfil(bruno, itens)),
+      limiares: { aprovada: 0.55, gerada: 0.25 },
       rankingComContexto: false,
       custoLlmUsd: 0,
     };
