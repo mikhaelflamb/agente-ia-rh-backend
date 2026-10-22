@@ -1,0 +1,31 @@
+# Agente de IA de Pessoas · Grupo Flamboyant (back-end)
+
+## O projeto
+
+API Fastify + TypeScript da demonstração local de um chatbot de RH para WhatsApp. O front-end React fica no repositório irmão `../agente-ia-rh-frontend` e conversa com esta API em `/api`, porta 3333. Todos os dados são fictícios. Detalhes de instalação, variáveis, rotas e esteira estão no `README.md`.
+
+## Regras que não mudam sem pedir
+
+- **`src/data/base.json` é a única fonte de respostas do agente.** O formato do arquivo não muda. A camada 7 só gera com trechos da base liberados para o perfil, não chama o Claude sem item relevante e descarta resposta cujo `itensUsados` venha vazio ou com id não enviado.
+- O campo `observacao` dos itens é anotação interna: nunca vai para o Claude, para o chat nem para o `GET /api/base`.
+- IA só na camada 7 (Claude Haiku 5.5); as demais camadas são regras e respostas aprovadas.
+- Uma única mensagem (balão) por resposta: cada balão tem custo no WhatsApp.
+- Textos fixos do bot só em `src/esteira/mensagens.ts`.
+- Dados de confirmação (CPF, nascimento) nunca saem nas rotas, no log nem no prompt; mensagens da identificação entram no histórico como "(dados de identificação omitidos)".
+- Bloqueio da identificação **por perfil** (no produto, por telefone), em `src/esteira/controle-perfil.ts`: 3 confirmações erradas bloqueiam por `BLOQUEIO_MINUTOS` (padrão 30) em todas as sessões. Sessão nova ou reinício da conversa não libera. O limite de 10 mensagens por minuto também é por perfil. `POST /api/chat/desbloquear` existe só para a demonstração; no produto, quem libera é o RH.
+- Condução da conversa, fora de escopo e dado pessoal não geram lacuna nem contam para o transbordo automático.
+
+## Mapa do código
+
+- `src/esteira/pipeline.ts`: orquestra as 8 camadas (`src/esteira/camadas/`).
+- `src/esteira/controle-perfil.ts`: tentativas, bloqueio e mensagens por minuto de cada perfil.
+- `src/esteira/conversa.ts`: sinais de continuação, caso específico e temas sem lacuna.
+- `src/esteira/gerador.ts`, `gerador-claude.ts`, `prompt-sistema.ts`: camada 7.
+- `src/routes/`: rotas HTTP. `src/data/`: base, perfis e temas (validados ao subir).
+
+## Testes e qualidade
+
+- `npm test`, `npm run test:rotas`, `npm run test:cobertura` (meta de 80% das linhas). Os testes nunca chamam o Claude de verdade.
+- Testes de rota em `test/rotas/`, um arquivo por rota, com o helper `test/helpers/app.ts`.
+- Documentação de qualidade (ISTQB/ISO 25010) em `docs/qualidade/`. Ao mudar a esteira, as rotas ou a base, atualize o catálogo de testes e a matriz de rastreabilidade.
+- Antes de commitar: `npm run typecheck`, `npm run lint` e `npm test` sem erros.

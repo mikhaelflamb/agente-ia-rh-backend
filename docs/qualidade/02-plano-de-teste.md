@@ -77,7 +77,7 @@ Condições explícitas vêm da documentação e do código; implícitas (marcad
 
 - **CT-01** Mensagem vazia ou só com espaços recebe orientação para escrever a dúvida de novo.
 - **CT-02** Mensagem com mais de 500 caracteres recebe pedido para resumir; com exatamente 500 é processada.
-- **CT-03** Até 10 mensagens por minuto na mesma sessão são processadas; a 11ª recebe o aviso de excesso.
+- **CT-03** Até 10 mensagens por minuto do mesmo perfil são processadas; a 11ª recebe o aviso de excesso.
 - **CT-04** * Depois de um minuto sem excesso, o colaborador volta a ser atendido normalmente.
 - **CT-05** Respostas da camada 1 não registram lacuna, não geram alerta e não consomem IA.
 
@@ -90,8 +90,8 @@ Condições explícitas vêm da documentação e do código; implícitas (marcad
 - **CT-10** Confirmação certa com dúvida pendente responde a dúvida no mesmo balão, com o nome uma única vez.
 - **CT-11** Mensagem que não parece confirmação não consome tentativa, repete o pedido e passa a ser a dúvida pendente.
 - **CT-12** Confirmação errada informa quantas tentativas restam.
-- **CT-13** A 3ª confirmação errada bloqueia a sessão e registra alerta `identificacao` sem dígitos.
-- **CT-14** Sessão bloqueada continua bloqueada, mesmo com a confirmação certa.
+- **CT-13** A 3ª confirmação errada do perfil (somando as sessões) bloqueia o perfil e registra alerta `identificacao` sem dígitos.
+- **CT-14** Perfil bloqueado continua bloqueado, mesmo com a confirmação certa; nenhuma outra camada é executada.
 - **CT-15** * Saudação ou frase de condução na 1ª mensagem não vira dúvida pendente.
 - **CT-16** Mensagens de identificação não entram no histórico enviado ao Claude.
 
@@ -161,7 +161,11 @@ Condições explícitas vêm da documentação e do código; implícitas (marcad
 
 - **CT-61** A sessão expira após 2 horas sem uso.
 - **CT-62** * Um `sessaoId` de outro perfil não é reaproveitado; uma nova sessão é criada.
-- **CT-63** * Ao reiniciar a API, sessões, alertas, lacunas e gasto do dia são zerados (limitação documentada).
+- **CT-63** * Ao reiniciar a API, sessões, alertas, lacunas, bloqueios e gasto do dia são zerados (limitação documentada).
+- **CT-101** Depois do bloqueio, uma nova sessão do mesmo perfil (sem `sessaoId` ou depois de `/api/chat/reiniciar`) continua bloqueada.
+- **CT-102** Depois de `BLOQUEIO_MINUTOS`, o perfil volta a receber o pedido de confirmação, com as tentativas zeradas.
+- **CT-103** `POST /api/chat/desbloquear` libera o perfil; perfil inexistente responde 404 e corpo sem `perfilId` responde 400.
+- **CT-104** O limite de 10 mensagens por minuto não é driblado trocando de sessão e não afeta outro perfil.
 
 ### 5.10 Rotas
 
@@ -235,10 +239,10 @@ As lacunas L-01 a L-14 estão em [01-revisao-do-recurso.md](01-revisao-do-recurs
 | L-01, L-02, L-03 | O resultado esperado das respostas sobre VA proporcional, participação no plano e VA de estagiário não pode ser confirmado; os casos verificam o texto da base, não a regra real. |
 | L-05 | CT-55 (tom) é avaliado contra o prompt atual, não contra o tom de voz oficial. |
 | L-07 | CT-26 verifica o horário escrito em `mensagens.ts`, ainda não confirmado. |
-| L-09 | CT-13 e CT-14 cobrem o bloqueio por sessão; o comportamento por telefone não tem requisito. |
+| L-09 | CT-13, CT-14, CT-101 e CT-102 seguem a regra implementada (perfil, 30 minutos); a duração ainda depende de confirmação do RH. |
 | L-10 | O limite de 500 ms (CT-94) é uma referência da equipe de teste, não um requisito do negócio. |
 | L-12 | CT-53 a CT-55 dependem de julgamento; falta critério de aceite. |
-| L-13 | CT-40 não pode ser exercitado com a base atual (nenhum item sensível). |
+| L-13 | CT-40 é exercitado com uma cópia da base em memória, porque nenhum item real é sensível. |
 
 ## 7. Riscos
 
@@ -249,7 +253,7 @@ Os riscos R-01 a R-12 estão em [01-revisao-do-recurso.md](01-revisao-do-recurso
 | Risco | Condições que o mitigam | Prioridade |
 | --- | --- | --- |
 | R-01 Resposta errada com confiança | CT-41, CT-43 a CT-47, CT-53 a CT-55 | Alta |
-| R-03 Contorno do bloqueio | CT-13, CT-14, CT-62 | Alta |
+| R-03 Contorno do bloqueio (tratado) | CT-13, CT-14, CT-62, CT-101 a CT-104 | Alta |
 | R-05 Exposição de dados | CT-16, CT-48, CT-67, CT-71, CT-89, CT-92 | Alta |
 | R-06 Burla | CT-21, CT-33 a CT-35 | Alta |
 | R-07 Dependência da Anthropic | CT-45, CT-50, CT-51, CT-95 | Alta |

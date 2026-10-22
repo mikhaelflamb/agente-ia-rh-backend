@@ -14,6 +14,8 @@ export interface Contexto {
   texto: string;
   /** A resposta vai no mesmo balão da confirmação, que já chama a pessoa pelo nome */
   semNome: boolean;
+  /** Mensagens do perfil no último minuto, contando esta (em qualquer sessão) */
+  mensagensNoMinuto: number;
   gerador: GeradorResposta;
   /** Itens ordenados por similaridade com a mensagem (calculado uma vez, quando pedido) */
   ranking: () => ItemRelevante[];

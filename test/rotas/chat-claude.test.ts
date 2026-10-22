@@ -1,6 +1,8 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { calcularCustoUsd, GeradorClaude, type OpcoesClaude } from '../../src/esteira/gerador-claude.js';
+import { buscarPerfil } from '../../src/data/carregar.js';
+import type { PerfilCadastrado } from '../../src/dominio/tipos.js';
 import { OrcamentoDiario } from '../../src/esteira/orcamento.js';
 import { criarAppDeTeste, ids } from '../helpers/app.js';
 
@@ -11,6 +13,7 @@ import { criarAppDeTeste, ids } from '../helpers/app.js';
 // - erro do cliente → fallback roteirizado
 // - orçamento esgotado → modo "orcamento-esgotado", sem chamar o mock
 // - pergunta sem item relevante não chama o mock
+// - pelo fluxo real da conversa, as mensagens de identificação não entram no histórico enviado à LLM
 
 const PRECOS = { entrada: 1, saida: 5, cacheLeitura: 0.1, cacheEscrita: 1.25 };
 const USO = {
@@ -103,6 +106,21 @@ describe('POST /api/chat no modo claude (mock)', () => {
     const saida = await teste.perguntar('bruno', CASO_ESPECIFICO);
     expect(create).not.toHaveBeenCalled();
     expect(saida.llm.modo).toBe('orcamento-esgotado');
+  });
+
+  it('as mensagens de identificação não entram no histórico enviado à LLM', async () => {
+    const { confirmacao } = buscarPerfil('bruno') as PerfilCadastrado;
+    const sessaoId = await teste.identificar('bruno', 'bom dia');
+    await teste.enviar('bruno', CASO_ESPECIFICO, sessaoId);
+
+    expect(create).toHaveBeenCalledTimes(1);
+    const params = (create.mock.calls[0] as unknown[])[0] as Anthropic.MessageCreateParamsNonStreaming;
+    const prompt = JSON.stringify(params.messages);
+    // As duas mensagens da identificação (a saudação e a confirmação) ficam omitidas
+    expect(prompt.match(/\(dados de identificação omitidos\)/g)).toHaveLength(2);
+    expect(prompt).not.toContain(confirmacao.nascimento);
+    expect(prompt).not.toContain(confirmacao.nascimento.replaceAll('/', ''));
+    expect(prompt).not.toMatch(new RegExp(`\\b${confirmacao.digitosCpf}\\b`));
   });
 
   it('pergunta sem item relevante não chama o mock', async () => {

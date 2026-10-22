@@ -25,8 +25,8 @@ Os dados são fictícios: 5 perfis (`ana`, `bruno`, `carla`, `diego` e `nao-cada
 
 | Camada | Comportamento observado no código |
 | --- | --- |
-| 1. Recepção e controle | Recusa mensagem vazia (só espaços), com mais de 500 caracteres ou acima de 10 mensagens no último minuto da sessão. Responde com orientação e não registra nada. |
-| 2. Identificação | Número não cadastrado é bloqueado. Para o cadastrado, a 1ª mensagem pede data de nascimento e 3 primeiros dígitos do CPF. A dúvida enviada antes da confirmação fica pendente e é respondida no mesmo balão da confirmação. Mensagem que não parece confirmação não consome tentativa. Na 3ª confirmação errada, a sessão é bloqueada e um alerta `identificacao` é registrado com os dígitos mascarados. |
+| 1. Recepção e controle | Recusa mensagem vazia (só espaços), com mais de 500 caracteres ou acima de 10 mensagens no último minuto do perfil (em qualquer sessão). Responde com orientação e não registra nada. |
+| 2. Identificação | Número não cadastrado é bloqueado. Para o cadastrado, a 1ª mensagem pede data de nascimento e 3 primeiros dígitos do CPF. A dúvida enviada antes da confirmação fica pendente e é respondida no mesmo balão da confirmação. Mensagem que não parece confirmação não consome tentativa. As confirmações erradas se acumulam por perfil. Na 3ª, o perfil fica bloqueado por `BLOQUEIO_MINUTOS` (padrão 30) em todas as sessões e um alerta `identificacao` é registrado com os dígitos mascarados. Enquanto bloqueado, qualquer mensagem do perfil recebe só a mensagem de bloqueio. |
 | 3. Atendimento humano ativo | Com a sessão em `com-atendente`, o bot não responde dúvidas. Só a 1ª mensagem depois da transferência recebe o aviso de encaminhamento; as seguintes voltam com `respostas: []`. Se o atendente já respondeu, nem o aviso aparece. Ofensa e burla geram alerta, mas a mensagem segue para o atendente. "encerrar atendimento" devolve a conversa ao bot. |
 | 4. Comandos e mensagens padrão | Saudação, agradecimento, frases de condução ("tenho outra dúvida"), ciência ("ok", "entendi"), pedido de atendente (transbordo), "sair" (apaga a sessão) e pedido de dado pessoal (salário, holerite, saldo de férias, banco de horas, descontos do mês). A resposta de dado pessoal só vale quando nenhum item da base passa do `LIMIAR_APROVADA`. |
 | 5. Filtro de segurança | Ofensa ou assédio (alerta `conduta`), burla (alerta `burla`) e fora de escopo (esportes, entretenimento, notícias, clima, política, receitas) sem alerta e sem lacuna. |
@@ -47,7 +47,7 @@ Os dados são fictícios: 5 perfis (`ana`, `bruno`, `carla`, `diego` e `nao-cada
 - Formatos aceitos para a confirmação: `12/03/1990, 123`, `12/03/1990 123`, `12-03-1990 123` e `12031990 123`.
 - A sessão expira após 2 horas sem uso e guarda até 10 trocas. Mensagens de identificação entram no histórico como "(dados de identificação omitidos)".
 - `POST /api/chat/reiniciar` e o comando "sair" apagam a sessão.
-- O bloqueio e o limite por minuto valem por sessão, não por perfil (ver Riscos R-03).
+- O bloqueio e o limite por minuto valem por perfil (no produto, por telefone): abrir sessão nova ou reiniciar a conversa não zera as tentativas nem o bloqueio. Depois de `BLOQUEIO_MINUTOS`, as tentativas zeram. Na demonstração, `POST /api/chat/desbloquear` libera o perfil; no produto, quem libera é o RH.
 
 ### 2.5 Transbordo
 
@@ -78,6 +78,7 @@ A API calcula o custo real de cada chamada pelo `usage` da Anthropic e o devolve
 | GET | `/api/temas` | 9 temas em ordem, com situação |
 | POST | `/api/chat` | Processa a mensagem na esteira |
 | POST | `/api/chat/reiniciar` | Apaga uma sessão |
+| POST | `/api/chat/desbloquear` | Libera um perfil bloqueado (só na demonstração) |
 | POST | `/api/chat/atendente` | Simula o atendente (responder ou encerrar) |
 | GET | `/api/alertas` | Alertas de identificação, conduta e burla, mais recentes primeiro |
 | GET | `/api/lacunas` | Perguntas sem resposta, mais recentes primeiro |
@@ -86,15 +87,17 @@ Erros voltam como `{ "erro": "..." }` em português: 400 (entrada inválida), 40
 
 ## 3. Achados da revisão estática
 
-| ID | Achado | Onde |
-| --- | --- | --- |
-| A-01 | A tabela de Endpoints do README não lista `GET /api/alertas` e `GET /api/lacunas`. | README, seção Endpoints |
-| A-02 | O Mapa da esteira do README não cita dado pessoal (camada 4), continuação da conversa, caso específico e restrição à base (camada 7). | README, seção Mapa da esteira |
-| A-03 | Nenhum item da base está marcado como `sensivel`; o transbordo por item sensível não pode ser exercitado com os dados atuais. | `src/data/base.json` |
-| A-04 | O bloqueio da identificação fica na sessão. Uma mensagem sem `sessaoId` cria sessão nova com 3 novas tentativas. | `sessoes.ts`, `camada2-identificacao.ts` |
-| A-05 | O back-end não tem CLAUDE.md; só o front-end tem. | raiz do repositório |
-| A-06 | O tipo do item no front-end (`src/api/client.ts`) ainda declara `observacao`, que a API não envia mais. | front-end |
-| A-07 | Mensagem vazia e acima de 500 caracteres retornam 200 com resposta da camada 1 em vez de 400. É comportamento projetado, mas precisa estar claro para quem integra. | `camada1-controle.ts` |
+Situação atualizada no commit "Bloqueio por perfil e correções da revisão de QA".
+
+| ID | Achado | Onde | Situação |
+| --- | --- | --- | --- |
+| A-01 | ~~A tabela de Endpoints do README não lista `GET /api/alertas` e `GET /api/lacunas`.~~ | README, seção Endpoints | Falso positivo: a tabela já listava as duas rotas e `/api/chat/atendente`. A revisão leu só parte do arquivo. |
+| A-02 | O Mapa da esteira do README não cita dado pessoal (camada 4), continuação da conversa, caso específico e restrição à base (camada 7). | README, seção Mapa da esteira | Tratado |
+| A-03 | Nenhum item da base está marcado como `sensivel`; o transbordo por item sensível não pode ser exercitado com os dados atuais. | `src/data/base.json` | Tratado no teste: `test/rotas/chat-sensivel.test.ts` usa uma cópia da base em memória; `base.json` não muda |
+| A-04 | O bloqueio da identificação fica na sessão. Uma mensagem sem `sessaoId` cria sessão nova com 3 novas tentativas. | `sessoes.ts`, `camada2-identificacao.ts` | Tratado: bloqueio por perfil em `controle-perfil.ts` |
+| A-05 | O back-end não tem CLAUDE.md; só o front-end tem. | raiz do repositório | Tratado: `CLAUDE.md` criado |
+| A-06 | O tipo do item no front-end (`src/api/client.ts`) ainda declara `observacao`, que a API não envia mais. | front-end | Aberto |
+| A-07 | Mensagem vazia e acima de 500 caracteres retornam 200 com resposta da camada 1 em vez de 400. É comportamento projetado, mas precisa estar claro para quem integra. | `camada1-controle.ts` | Aceito (comportamento projetado) |
 
 ## 4. Lacunas
 
@@ -110,7 +113,7 @@ Perguntas que a documentação não responde. Cada uma precisa de um responsáve
 | L-06 | Quais são os contatos de cada área para o transbordo e para as orientações? | Pessoas e Cultura |
 | L-07 | O horário de atendimento humano é mesmo de segunda a sexta, das 8h às 18h? Há plantão ou feriados? | DP |
 | L-08 | Por quanto tempo as conversas, alertas e lacunas devem ser guardados em produção (LGPD)? | Jurídico, TI |
-| L-09 | O bloqueio da identificação deve valer por número de telefone e por quanto tempo? Quem libera? | RH, Segurança da Informação |
+| L-09 | O bloqueio passou a valer por perfil (telefone) por 30 minutos, configurável. Falta o RH confirmar a duração e quem libera no produto. | RH, Segurança da Informação |
 | L-10 | Qual é o tempo de resposta aceitável para o colaborador no WhatsApp? | Pessoas e Cultura, TI |
 | L-11 | Quem revisa as lacunas registradas e com que frequência a base é atualizada? | RH |
 | L-12 | Qual é o critério de aceite para a qualidade das respostas geradas (precisão mínima, amostra revisada)? | RH, TI |
@@ -125,7 +128,7 @@ Probabilidade (P) e impacto (I) em Alta, Média ou Baixa.
 | --- | --- | --- | --- | --- |
 | R-01 | Resposta errada com confiança alta (ex.: regra mal aplicada ao caso da pessoa) | Média | Alta | Restrição aos trechos da base, conferência de `itensUsados`, limiar 0,5, revisão manual por amostragem |
 | R-02 | Base desatualizada ou com regra ainda não validada pelo RH (L-01 a L-03) | Alta | Alta | Campo `observacao` "a validar", textos com "regra a confirmar com o RH" |
-| R-03 | Contorno do bloqueio de identificação abrindo nova sessão (A-04) | Média | Alta | Bloquear por perfil ou telefone em produção |
+| R-03 | Contorno do bloqueio de identificação abrindo nova sessão (A-04) | Baixa | Alta | **Tratado** no commit "Bloqueio por perfil e correções da revisão de QA": bloqueio e limite por minuto por perfil, com testes de regressão em `test/rotas/chat-bloqueio.test.ts` |
 | R-04 | Telefones desatualizados no RM levam um colaborador a ser recusado ou outra pessoa a usar o número | Média | Alta | Confirmação com nascimento e CPF; processo de atualização no DP |
 | R-05 | Exposição de dados pessoais (CPF, nascimento, dados de outro colaborador) | Baixa | Alta | Dados de confirmação fora das rotas e do prompt, histórico sem identificação, alertas mascarados |
 | R-06 | Burla do prompt (instruções para ignorar regras) | Média | Média | Filtro da camada 5, prompt restrito, IA só com trechos liberados |

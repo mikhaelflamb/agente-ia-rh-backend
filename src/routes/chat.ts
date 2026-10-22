@@ -1,6 +1,8 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
+import { buscarPerfil } from '../data/carregar.js';
 import { ErroHttp, validar } from '../erros.js';
+import { desbloquearPerfil } from '../esteira/controle-perfil.js';
 import { mensagens } from '../esteira/mensagens.js';
 import { PerfilNaoEncontrado, processarMensagem } from '../esteira/pipeline.js';
 import { listarAlertas, listarLacunas } from '../esteira/registros.js';
@@ -13,6 +15,8 @@ const entradaChat = z.object({
 });
 
 const entradaReiniciar = z.object({ sessaoId: z.string().min(1) });
+
+const entradaDesbloquear = z.object({ perfilId: z.string().min(1) });
 
 const entradaAtendente = z.discriminatedUnion('acao', [
   z.object({ sessaoId: z.string().min(1), acao: z.literal('responder'), mensagem: z.string().trim().min(1) }),
@@ -55,6 +59,13 @@ export const chatRoutes: FastifyPluginAsync = async (app) => {
   app.post('/chat/reiniciar', async (request) => {
     const { sessaoId } = validar(entradaReiniciar, request.body);
     return { apagada: apagarSessao(sessaoId) };
+  });
+
+  // Só para a demonstração: no produto, quem libera o colaborador bloqueado é o RH
+  app.post('/chat/desbloquear', async (request) => {
+    const { perfilId } = validar(entradaDesbloquear, request.body);
+    if (!buscarPerfil(perfilId)) throw new ErroHttp(404, `Perfil "${perfilId}" não encontrado.`);
+    return { perfilId, estavaBloqueado: desbloquearPerfil(perfilId) };
   });
 
   // Só para a demonstração: simula o atendente humano respondendo ou encerrando o transbordo

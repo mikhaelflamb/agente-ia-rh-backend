@@ -2,13 +2,14 @@ import type { FastifyInstance, InjectOptions } from 'fastify';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 import { buildApp } from '../../src/app.js';
 import { buscarPerfil } from '../../src/data/carregar.js';
+import { limparControlePerfis } from '../../src/esteira/controle-perfil.js';
 import type { GeradorResposta } from '../../src/esteira/gerador.js';
 import { orcamentoDiario } from '../../src/esteira/gerador.js';
 import type { SaidaChat } from '../../src/esteira/pipeline.js';
 import { limparRegistros } from '../../src/esteira/registros.js';
 import { limparSessoes } from '../../src/esteira/sessoes.js';
 
-// App de teste: um por arquivo, com sessões, alertas, lacunas e orçamento zerados antes de cada teste.
+// App de teste: um por arquivo, com sessões, alertas, lacunas, bloqueios e orçamento zerados antes de cada teste.
 // Tudo via app.inject(): sem servidor, sem porta e sem rede.
 
 export interface OpcoesAppTeste {
@@ -37,6 +38,7 @@ export function criarAppDeTeste(opcoes: OpcoesAppTeste = {}) {
   beforeEach(() => {
     limparSessoes();
     limparRegistros();
+    limparControlePerfis();
     orcamentoDiario.zerar();
   });
 
