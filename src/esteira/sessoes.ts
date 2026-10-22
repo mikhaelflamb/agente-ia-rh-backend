@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { ItemBase } from '../dominio/tipos.js';
 
 // Sessões do simulador, só em memória
 
@@ -34,6 +35,8 @@ export interface Sessao {
   mensagensRecentes: number[];
   /** Respostas do atendente durante o transbordo */
   mensagensAtendente: MensagemAtendente[];
+  /** Tema e itens da última resposta resolvida nas camadas 6 ou 7, para entender continuações */
+  ultimaResposta?: { tema: string; itensUsados: ItemBase[]; confianca: number };
 }
 
 const EXPIRACAO_MS = 2 * 60 * 60 * 1000;

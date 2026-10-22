@@ -68,6 +68,24 @@ describe('GeradorClaude', () => {
     expect(params.system).toEqual([expect.objectContaining({ cache_control: { type: 'ephemeral' } })]);
   });
 
+  it('envia as últimas 4 trocas da conversa, com as respostas do bot', async () => {
+    const { gerador, mock } = montar(async () => mensagemComFerramenta(valido));
+    const historico = Array.from({ length: 6 }, (_, i) => ({
+      pergunta: `pergunta ${i}`,
+      respostas: [`resposta do bot ${i}`],
+    }));
+    await gerador.gerar('Como falei, neste caso quanto eu receberia?', bruno, candidatos, historico);
+
+    const params = mock.mock.calls[0][0] as Anthropic.MessageCreateParamsNonStreaming;
+    const texto = JSON.stringify(params.messages);
+    for (const i of [2, 3, 4, 5]) {
+      expect(texto).toContain(`Colaborador: pergunta ${i}`);
+      expect(texto).toContain(`Assistente: resposta do bot ${i}`);
+    }
+    expect(texto).not.toContain('pergunta 1');
+    expect(JSON.stringify(params.system)).toContain('como falei');
+  });
+
   it('retorno válido vira resposta', async () => {
     const { gerador } = montar(async () => mensagemComFerramenta(valido));
     const resposta = await gerador.gerar(pergunta, bruno, candidatos, []);

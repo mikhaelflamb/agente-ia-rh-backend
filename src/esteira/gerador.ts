@@ -3,7 +3,9 @@ import { env } from '../env.js';
 import type { ItemBase, PerfilCadastrado } from '../dominio/tipos.js';
 import type { ItemRelevante } from './busca.js';
 import { GeradorClaude } from './gerador-claude.js';
+import { ehConducao, TEMA_CONDUCAO } from './conversa.js';
 import { mensagens } from './mensagens.js';
+import { normalizarTexto } from './normalizar.js';
 import { OrcamentoDiario } from './orcamento.js';
 import type { Troca } from './sessoes.js';
 
@@ -24,6 +26,8 @@ export interface RespostaGerada {
   /** 0 a 1 */
   confianca: number;
   itensUsados: ItemBase[];
+  /** Tema da base; "conducao" quando a mensagem só conduz a conversa */
+  tema?: string;
   llm: InfoLlm;
   /** Custo real da chamada ao Claude (0 sem IA) */
   custoUsd: number;
@@ -54,18 +58,31 @@ export class GeradorRoteirizado implements GeradorResposta {
   readonly modo = 'roteirizado';
 
   async gerar(
-    _pergunta: string,
+    pergunta: string,
     perfil: PerfilCadastrado,
     itens: ItemRelevante[],
     _historico: Troca[],
     opcoes: OpcoesGeracao = {},
   ): Promise<RespostaGerada> {
+    const nome = opcoes.semNome ? undefined : perfil.primeiroNome;
+    if (ehConducao(normalizarTexto(pergunta))) {
+      return {
+        texto: mensagens.convidarDuvida(nome),
+        confianca: 1,
+        itensUsados: [],
+        tema: TEMA_CONDUCAO,
+        llm: { modo: 'roteirizado' },
+        custoUsd: 0,
+      };
+    }
+
     const escolhidos = itens.slice(0, ITENS_POR_RESPOSTA);
     const corpo = escolhidos.map(({ item }) => item.respostaAprovada).join('\n\n');
     return {
-      texto: `${mensagens.aberturaGerada(opcoes.semNome ? undefined : perfil.primeiroNome)}\n\n${corpo}`,
+      texto: `${mensagens.aberturaGerada(nome)}\n\n${corpo}`,
       confianca: escolhidos[0]?.similaridade ?? 0,
       itensUsados: escolhidos.map(({ item }) => item),
+      tema: escolhidos[0]?.item.tema,
       llm: { modo: 'roteirizado' },
       custoUsd: 0,
     };

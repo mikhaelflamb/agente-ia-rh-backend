@@ -1,10 +1,12 @@
 import { env } from '../../env.js';
 import type { Camada } from '../contexto.js';
+import { ehCasoEspecifico } from '../conversa.js';
 import { mensagens } from '../mensagens.js';
 
 // Camada 6: respostas aprovadas, por similaridade lexical (TF-IDF, ver busca.ts).
 // Em produção, a similaridade viria de embeddings semânticos.
-export const camada6Aprovadas: Camada = async ({ perfil, sessao, ranking, semNome }) => {
+export const camada6Aprovadas: Camada = async (contexto) => {
+  const { perfil, sessao, ranking, semNome, texto } = contexto;
   if (!perfil.cadastrado) return null;
 
   const melhor = ranking()[0];
@@ -20,6 +22,12 @@ export const camada6Aprovadas: Camada = async ({ perfil, sessao, ranking, semNom
       confianca: melhor.similaridade,
       itensUsados: [melhor.item],
     };
+  }
+
+  // Continuação ou caso concreto da pessoa: a camada 7 aplica a regra em vez da resposta pronta
+  if (contexto.rankingComContexto || ehCasoEspecifico(texto)) {
+    contexto.principal = melhor.item;
+    return null;
   }
 
   sessao.semCertezaSeguidas = 0;
