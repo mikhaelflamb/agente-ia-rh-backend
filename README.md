@@ -48,7 +48,7 @@ Todas são opcionais; sem o `.env`, a API sobe com os valores padrão e sem IA.
 | `LIMIAR_APROVADA` | `0.55` | Similaridade mínima para a camada 6 devolver uma resposta aprovada |
 | `LIMIAR_GERADA` | `0.25` | Similaridade mínima para a camada 7 tentar gerar uma resposta |
 | `BLOQUEIO_MINUTOS` | `30` | Minutos de bloqueio do perfil depois de 3 confirmações erradas; depois disso, as tentativas zeram |
-| `RETRIEVER` | `tfidf` | Busca da esteira: `tfidf` (lexical) ou `embeddings` (semântica). Veja "Busca" abaixo |
+| `RETRIEVER` | `tfidf` | Busca da esteira: `tfidf` (lexical), `embeddings` (semântica) ou `hibrido` (os dois, por Reciprocal Rank Fusion). Veja "Busca" abaixo |
 | `EMBEDDINGS_MODELO` | `Xenova/multilingual-e5-small` | Modelo de embeddings local (Transformers.js), baixado para `.cache/` na primeira execução |
 | `LIMIAR_APROVADA_EMB` | `0.95` | Como `LIMIAR_APROVADA`, na escala dos embeddings |
 | `LIMIAR_GERADA_EMB` | `0.89` | Como `LIMIAR_GERADA`, na escala dos embeddings |
@@ -219,20 +219,21 @@ A chave nunca aparece em log, resposta ou erro, e o `.env` está no `.gitignore`
 
 **Custo esperado:** cerca de **US$ 0,0006 por resposta** gerada com o Claude Haiku 5.5. Com o orçamento padrão, são cerca de 800 respostas por dia. Respostas das camadas 1 a 6 e 8 não usam o Claude e não custam nada.
 
-## Busca (TF-IDF ou embeddings)
+## Busca (TF-IDF, embeddings ou híbrida)
 
-As camadas 4 a 8 usam a busca configurada em `RETRIEVER`, pela interface `Buscador` de `src/rag/buscador.ts`. As duas implementações aplicam o filtro de perfil **antes** de buscar, então nunca devolvem item de outro público.
+As camadas 4 a 8 usam a busca configurada em `RETRIEVER`, pela interface `Buscador` de `src/rag/buscador.ts`. Todas as implementações aplicam o filtro de perfil **antes** de buscar, então nunca devolvem item de outro público.
 
 | `RETRIEVER` | Como funciona | Limiares |
 | --- | --- | --- |
 | `tfidf` (padrão) | `BuscadorTfidf`: TF-IDF com cosseno sobre a pergunta principal e as variações (`src/esteira/busca.ts`) | `LIMIAR_APROVADA` e `LIMIAR_GERADA` |
-| `embeddings` | `BuscadorEmbeddings`: LangChain.js com `HuggingFaceTransformersEmbeddings` (modelo local, formato e5 com `query: ` e `passage: `) num `MemoryVectorStore`. Cada item vira um documento para a pergunta principal, um por variação e um para a resposta aprovada; o resultado fica com o melhor score de cada item | `LIMIAR_APROVADA_EMB` e `LIMIAR_GERADA_EMB` |
+| `embeddings` | `BuscadorEmbeddings`: LangChain.js com `HuggingFaceTransformersEmbeddings` (modelo local, formato e5 com `query: ` e `passage: `) num `MemoryVectorStore`. Cada item vira um documento para a pergunta principal e um por variação (a resposta aprovada fica fora do índice); o resultado fica com o melhor score de cada item | `LIMIAR_APROVADA_EMB` e `LIMIAR_GERADA_EMB` |
+| `hibrido` | `BuscadorHibrido`: roda os dois e combina os rankings por Reciprocal Rank Fusion (k=60). Camada 6 só quando o TF-IDF passa de `LIMIAR_APROVADA` e o 1º dele está entre os 3 primeiros dos embeddings; camada 7 recebe os 3 primeiros da fusão e o Claude escolhe; camada 8 sem Claude só quando os dois ficam abaixo dos próprios limiares de geração | Os dos dois buscadores |
 
-Com `embeddings`, a API indexa a base ao subir e registra o tempo no log (cerca de 3 s com o modelo em cache; na primeira vez, mais o download de cerca de 470 MB para `.cache/`).
+Com `embeddings` ou `hibrido`, a API indexa a base ao subir e registra o tempo no log (cerca de 3 s com o modelo em cache; na primeira vez, mais o download de cerca de 470 MB para `.cache/`).
 
-**Por que o padrão é `tfidf`:** na avaliação (`docs/avaliacao/busca-embeddings.md`), os embeddings acertam mais paráfrases e levam o hit@3 a 100%, mas a escala de similaridade não separa bem as perguntas com e sem resposta. Para manter as perguntas sem resposta na camada 8, só 53,8% das perguntas com resposta chegam à esteira, contra 74,4% no TF-IDF.
+**Por que o padrão é `tfidf`:** na avaliação com 88 perguntas (`docs/avaliacao/busca-hibrida.md`), o híbrido é o melhor no acerto no 1º lugar (83,6%) e leva o item certo à camada 7 em 91,8% das perguntas com resposta. Ainda assim, não passou nos critérios para virar padrão: hit@3 de 94,5% (meta 95%) e 10 de 15 perguntas sem resposta barradas (meta 15). Os embeddings sozinhos barram as 15, mas levam só 63% das perguntas com resposta à esteira.
 
-Instalação: o `.npmrc` usa `legacy-peer-deps`, porque o `@langchain/community` declara dependências opcionais que conflitam com o `dotenv` 18 e não são usadas aqui.
+Instalação: o `.npmrc` usa `legacy-peer-deps`. O `@langchain/community` declara como dependência opcional o `@browserbasehq/stagehand`, que exige `zod` 3 e `dotenv` 16 (o projeto usa `zod` 4 e `dotenv` 18), e pede `@huggingface/transformers` 3 (o projeto usa o 4, que funciona com ele). Sem a opção, o `npm install` para no conflito. Não há como evitar instalando só subpacotes: o `HuggingFaceTransformersEmbeddings` só existe no `@langchain/community` (não há um `@langchain/huggingface`). Nada do stagehand é usado.
 
 ## Como trocar o conteúdo
 

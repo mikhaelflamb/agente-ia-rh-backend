@@ -1,3 +1,4 @@
+import { passaAprovada } from '../busca.js';
 import type { Camada } from '../contexto.js';
 import { ehCasoEspecifico } from '../conversa.js';
 import { mensagens } from '../mensagens.js';
@@ -8,7 +9,7 @@ export const camada6Aprovadas: Camada = async (contexto) => {
   if (!perfil.cadastrado) return null;
 
   const melhor = (await ranking())[0];
-  if (!melhor || melhor.similaridade < limiares.aprovada) return null;
+  if (!melhor || !passaAprovada(melhor, limiares)) return null;
 
   const nome = semNome ? undefined : perfil.primeiroNome;
   if (melhor.item.sensivel) {

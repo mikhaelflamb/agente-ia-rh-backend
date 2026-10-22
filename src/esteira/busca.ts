@@ -1,5 +1,6 @@
 import { itens as todosItens } from '../data/carregar.js';
 import type { ItemBase } from '../dominio/tipos.js';
+import type { Limiares } from '../rag/buscador.js';
 import { tokenizar } from './normalizar.js';
 
 // Busca lexical por TF-IDF com cosseno. Cada frase (pergunta principal e variações) é um documento,
@@ -9,6 +10,22 @@ import { tokenizar } from './normalizar.js';
 export interface ItemRelevante {
   item: ItemBase;
   similaridade: number;
+  /** Decisão do buscador híbrido para a camada 6; sem ela, vale a similaridade contra o limiar */
+  aprovado?: boolean;
+  /** Decisão do buscador híbrido para a camada 7; sem ela, vale a similaridade contra o limiar */
+  relevante?: boolean;
+}
+
+/** O item pode sair como resposta aprovada (camada 6) */
+export function passaAprovada(resultado: ItemRelevante | undefined, limiares: Limiares): boolean {
+  if (!resultado) return false;
+  return resultado.aprovado ?? resultado.similaridade >= limiares.aprovada;
+}
+
+/** O item é relevante o bastante para a camada 7 (abaixo disso, camada 8 sem chamar o Claude) */
+export function passaGerada(resultado: ItemRelevante | undefined, limiares: Limiares): boolean {
+  if (!resultado) return false;
+  return resultado.relevante ?? resultado.similaridade >= limiares.gerada;
 }
 
 type Vetor = Map<string, number>;

@@ -16,6 +16,7 @@ import { criarChatFalso, CUSTO_USO, CUSTO_USO_CURTO, PRECOS } from '../helpers/c
 // - orçamento esgotado → modo "orcamento-esgotado", sem chamar o modelo
 // - pergunta sem item relevante não chama o modelo
 // - pelo fluxo real da conversa, as mensagens de identificação não entram no histórico enviado à LLM nem na memória
+// - com a conversa iniciada, a saudação do começo da resposta é retirada; o prompt manda aplicar as condições literalmente
 // - a reescrita da pergunta só é chamada em continuações e aparece em perguntaReescrita
 // - a busca usa a pergunta reescrita; reescrita que não acha nada na base é descartada
 // - o custo soma a chamada de reescrita e a de resposta
@@ -131,6 +132,17 @@ describe('POST /api/chat no modo claude (mock)', () => {
       CASO_ESPECIFICO,
     ]);
     expect(prompt).toContain('Colaborador: qual o valor do vale?');
+  });
+
+  it('com a conversa iniciada, tira a saudação do começo da resposta do Claude', async () => {
+    saidaResposta = { ...RESPOSTA_PADRAO, resposta: 'Oi, Bruno! No mês da admissão o vale é proporcional.' };
+    const saida = await teste.perguntar('bruno', CASO_ESPECIFICO);
+    expect(saida.respostas).toEqual(['No mês da admissão o vale é proporcional.']);
+  });
+
+  it('o prompt manda aplicar as condições da base literalmente', async () => {
+    await teste.perguntar('bruno', CASO_ESPECIFICO);
+    expect(JSON.stringify(chat.resposta.mock.calls[0][0][0].content)).toContain('Aplique as condições da base literalmente');
   });
 
   it('pergunta sem item relevante não chama o modelo', async () => {

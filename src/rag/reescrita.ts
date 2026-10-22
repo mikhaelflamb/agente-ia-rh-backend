@@ -8,9 +8,9 @@ import type { Troca } from '../esteira/sessoes.js';
 // Pronomes que apontam para algo dito antes; só contam quando a mensagem não tem tema próprio
 const PRONOMES = /\b(isso|isto|disso|nisso|esse|essa|esses|essas|nesse|nessa|ele|ela|dele|dela|nele|nela|o mesmo|a mesma)\b/;
 
-/** Continuação explícita, ou pronome numa mensagem cuja busca direta não achou tema (abaixo do limiar de geração) */
-export function precisaReescrever(texto: string, melhorScoreDireto: number, limiarGerada: number): boolean {
-  return CONTINUACAO.test(texto) || (PRONOMES.test(texto) && melhorScoreDireto < limiarGerada);
+/** Continuação explícita, ou pronome numa mensagem cuja busca direta não achou tema (nada relevante para a camada 7) */
+export function precisaReescrever(texto: string, temTemaProprio: boolean): boolean {
+  return CONTINUACAO.test(texto) || (PRONOMES.test(texto) && !temTemaProprio);
 }
 
 export interface PerguntaReescrita {

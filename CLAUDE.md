@@ -15,7 +15,10 @@ API Fastify + TypeScript da demonstração local de um chatbot de RH para WhatsA
 - Bloqueio da identificação **por perfil** (no produto, por telefone), em `src/esteira/controle-perfil.ts`: 3 confirmações erradas bloqueiam por `BLOQUEIO_MINUTOS` (padrão 30) em todas as sessões. Sessão nova ou reinício da conversa não libera. O limite de 10 mensagens por minuto também é por perfil. `POST /api/chat/desbloquear` existe só para a demonstração; no produto, quem libera é o RH.
 - Memória da conversa (`src/rag/memoria.ts`) só com trocas de conteúdo das camadas 6 a 8: nunca identificação, comandos, alertas, atendente, condução, fora de escopo ou dado pessoal. Reescrita da pergunta (`src/rag/reescrita.ts`) só em continuações e só com chave; sem chave, concatenação.
 - Camada 7 com LangChain (`ChatAnthropic` + `withStructuredOutput`). Toda chamada ao Claude (resposta, reescrita, resumo) passa por orçamento, limite por minuto e timeout, e o custo vem do `usage_metadata` (que já inclui os tokens de cache em `input_tokens`). O `claude-haiku-5-5` não aceita `temperature`.
-- Busca padrão `RETRIEVER=tfidf` até a avaliação aprovar os embeddings. Os dois buscadores aplicam o filtro de perfil antes da busca, nunca depois.
+- Busca padrão `RETRIEVER=tfidf` até a avaliação aprovar outro modo (`embeddings` ou `hibrido`; critérios e resultados em `docs/avaliacao/busca-hibrida.md`). Todos os buscadores aplicam o filtro de perfil antes da busca, nunca depois. No híbrido, as decisões das camadas 6 a 8 vêm das marcações `aprovado` e `relevante` do buscador (`passaAprovada`/`passaGerada` em `src/esteira/busca.ts`).
+- O índice dos embeddings tem só pergunta principal e variações (sem a resposta aprovada).
+- A camada 7 tira a saudação do começo da resposta do Claude quando a conversa já começou (`removerSaudacaoInicial`).
+- `.npmrc` com `legacy-peer-deps` é necessário: o `@langchain/community` declara o stagehand como dependência opcional, que exige `zod` 3 e `dotenv` 16. Não existe subpacote só com os embeddings do HuggingFace. Não remover sem testar `npm install`.
 - Condução da conversa, fora de escopo e dado pessoal não geram lacuna nem contam para o transbordo automático.
 
 ## Mapa do código

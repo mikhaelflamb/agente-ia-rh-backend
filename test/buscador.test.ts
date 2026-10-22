@@ -40,15 +40,12 @@ class EmbeddingsDeLetras extends Embeddings {
 const perfil = (id: string) => buscarPerfil(id) as Perfil;
 
 describe('índice', () => {
-  it('cada item vira um documento para a pergunta, um por variação e um para a resposta', () => {
+  it('cada item vira um documento para a pergunta e um por variação, sem a resposta aprovada', () => {
     const item = itens.find((i) => i.id === 'va-valor')!;
     const documentos = documentosDo(item);
-    expect(documentos).toHaveLength(item.variacoes.length + 2);
-    expect(documentos.map((d) => d.metadata.origem)).toEqual([
-      'pergunta',
-      ...item.variacoes.map(() => 'variacao'),
-      'resposta',
-    ]);
+    expect(documentos).toHaveLength(item.variacoes.length + 1);
+    expect(documentos.map((d) => d.metadata.origem)).toEqual(['pergunta', ...item.variacoes.map(() => 'variacao')]);
+    expect(documentos.some((d) => d.pageContent === item.respostaAprovada)).toBe(false);
     for (const documento of documentos) {
       expect(documento.metadata).toMatchObject({ itemId: 'va-valor', tema: item.tema, publico: item.publico });
     }
@@ -78,7 +75,7 @@ describe('BuscadorEmbeddings (embeddings falsos)', async () => {
   const buscador = new BuscadorEmbeddings(store, embeddings, { aprovada: 0.95, gerada: 0.89 });
 
   it('indexa todos os documentos', () => {
-    expect(documentos).toBe(itens.reduce((total, item) => total + item.variacoes.length + 2, 0));
+    expect(documentos).toBe(itens.reduce((total, item) => total + item.variacoes.length + 1, 0));
   });
 
   it('agrupa por item, com um resultado por item e o melhor score', async () => {

@@ -3,7 +3,7 @@ import type { Perfil } from '../dominio/tipos.js';
 import { BuscadorTfidf, type Buscador } from '../rag/buscador.js';
 import { ehTrocaDeConteudo, memoriaDa } from '../rag/memoria.js';
 import { precisaReescrever, reescreverPergunta } from '../rag/reescrita.js';
-import type { ItemRelevante } from './busca.js';
+import { passaGerada, type ItemRelevante } from './busca.js';
 import { camada1Controle } from './camadas/camada1-controle.js';
 import { camada2Identificacao } from './camadas/camada2-identificacao.js';
 import { camada3Atendente } from './camadas/camada3-atendente.js';
@@ -79,7 +79,7 @@ export function definirGerador(novo?: GeradorResposta) {
 /** Todos os itens liberados para o perfil, ordenados pelo buscador configurado */
 async function buscarItens(texto: string, perfil: Perfil): Promise<ItemRelevante[]> {
   const resultados = await buscador.buscar(texto, perfil, todosItens.length);
-  return resultados.map(({ item, score }) => ({ item, similaridade: score }));
+  return resultados.map(({ item, score, aprovado, relevante }) => ({ item, similaridade: score, aprovado, relevante }));
 }
 
 interface Rodada {
@@ -134,17 +134,17 @@ async function rodarCamadas(
   // Similaridade baixa: tenta de novo juntando a pergunta anterior do colaborador
   async function buscarComContexto(): Promise<ItemRelevante[]> {
     const direto = await buscarItens(mensagem, perfil);
-    const melhorDireto = direto[0]?.similaridade ?? 0;
+    const diretoTemTema = passaGerada(direto[0], limiares);
 
     // Continuação, com chave: o Claude reescreve a pergunta a partir da memória e a busca usa a reescrita
-    if (precisaReescrever(contexto.texto, melhorDireto, limiares.gerada)) {
+    if (precisaReescrever(contexto.texto, diretoTemTema)) {
       const { memoria } = contexto;
       const reescrita = await reescreverPergunta(gerador, mensagem, await memoria.trocas(), memoria.resumo);
       if (reescrita) contexto.custoLlmUsd += reescrita.custoUsd;
       if (reescrita?.pergunta) {
         const comReescrita = await buscarItens(reescrita.pergunta, perfil);
         // Reescrita que não acha nada na base não substitui a busca: segue o caminho sem reescrita
-        if ((comReescrita[0]?.similaridade ?? 0) >= limiares.gerada) {
+        if (passaGerada(comReescrita[0], limiares)) {
           contexto.perguntaReescrita = reescrita.pergunta;
           contexto.rankingComContexto = true;
           return comReescrita;
@@ -153,11 +153,11 @@ async function rodarCamadas(
     }
 
     // Sem chave (ou se a reescrita falhar): similaridade baixa tenta de novo juntando a pergunta anterior
-    if (melhorDireto >= limiares.gerada) return direto;
+    if (diretoTemTema) return direto;
     const anterior = sessao.historico.filter((troca) => troca.pergunta !== MENSAGEM_OMITIDA).at(-1)?.pergunta;
     if (!anterior) return direto;
     const juntando = await buscarItens(`${anterior} ${mensagem}`, perfil);
-    if ((juntando[0]?.similaridade ?? 0) < limiares.gerada) return direto;
+    if (!passaGerada(juntando[0], limiares)) return direto;
     contexto.rankingComContexto = true;
     contexto.perguntaReescrita = `${anterior} ${mensagem}`;
     return juntando;

@@ -3,14 +3,15 @@ import { Document } from '@langchain/core/documents';
 import type { Embeddings } from '@langchain/core/embeddings';
 import type { ItemBase, Publico } from '../dominio/tipos.js';
 
-// Índice vetorial em memória: cada item do base.json vira um Document para a pergunta principal,
-// um por variação e um para a resposta aprovada, todos com o id do item na metadata.
+// Índice vetorial em memória: cada item do base.json vira um Document para a pergunta principal
+// e um por variação, todos com o id do item na metadata. A resposta aprovada fica fora do índice:
+// nos testes, ela puxava itens de texto parecido (docs/avaliacao/busca-embeddings.md).
 
 export interface MetadataItem {
   itemId: string;
   tema: string;
   publico: Publico;
-  origem: 'pergunta' | 'variacao' | 'resposta';
+  origem: 'pergunta' | 'variacao';
 }
 
 export function documentosDo(item: ItemBase): Document<MetadataItem>[] {
@@ -23,7 +24,6 @@ export function documentosDo(item: ItemBase): Document<MetadataItem>[] {
   return [
     new Document({ pageContent: item.perguntaPrincipal, metadata: metadata('pergunta') }),
     ...item.variacoes.map((variacao) => new Document({ pageContent: variacao, metadata: metadata('variacao') })),
-    new Document({ pageContent: item.respostaAprovada, metadata: metadata('resposta') }),
   ];
 }
 
