@@ -5,6 +5,7 @@ import { ArmazenamentoArquivo } from './armazenamento/arquivo.js';
 import { EstadoRuntime } from './armazenamento/estado-runtime.js';
 import { env } from './env.js';
 import { registrarTratamentoDeErros } from './erros.js';
+import { findLegacyEnvVars } from './legacy-env.js';
 import { orcamentoDiario, type GeradorResposta } from './esteira/gerador.js';
 import { definirBuscador, definirGerador } from './esteira/pipeline.js';
 import { criarBuscador, type Buscador } from './rag/buscador.js';
@@ -43,6 +44,11 @@ export async function buildApp(opcoes: OpcoesApp = {}) {
               },
             },
   });
+
+  // Migração para o inglês: avisa quando o ambiente ainda usa o nome antigo de uma variável (src/legacy-env.ts)
+  for (const { legacyName, newName } of findLegacyEnvVars(process.env)) {
+    app.log.warn({ legacyName, newName }, 'legacy environment variable in use: rename it');
+  }
 
   definirGerador(opcoes.gerador);
   definirBuscador(opcoes.buscador ?? (await criarBuscador(env.RETRIEVER, { info: (mensagem) => app.log.info(mensagem) })));

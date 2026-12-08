@@ -1,10 +1,10 @@
 # Agente de IA de Pessoas · Grupo Flamboyant (back-end)
 
-## Regras de trabalho (obrigatórias)
+## Regras de trabalho do agente (obrigatórias)
+- O agente só lê e grava arquivos. Não roda nenhum comando: nada de npm, npx, node, tsx, testes, typecheck, lint, build, scripts, servidor, git add, git commit, git push, scp ou ssh. A única exceção é a leitura com `git status`, `git diff` e `git log`. O desenvolvedor roda tudo no terminal; o agente entrega os comandos exatos (PowerShell) para ele rodar.
 - Nunca faça commit, push, deploy (Vercel ou outro) nem publique pacotes. O desenvolvedor faz isso manualmente.
 - Antes de qualquer alteração em arquivos, explique o que pretende mudar e em quais arquivos, e espere a aprovação. Não crie, edite nem apague arquivos sem aprovação.
-- Não rode comandos que alterem o projeto (instalar ou remover pacotes, apagar arquivos, git checkout, git reset, git restore) sem aprovação.
-- Pode ler arquivos e rodar comandos só de leitura e verificação (typecheck, lint, test) sem pedir.
+- Não leia nem altere o `.env` (o `.env.example` pode ser lido).
 - Não suba servidor na porta 3333; o desenvolvedor mantém o npm run dev rodando.
 - Ao terminar, liste os arquivos alterados e não faça commit.
 
@@ -12,9 +12,17 @@
 
 API Fastify + TypeScript da demonstração local de um chatbot de RH para WhatsApp. O front-end React fica no repositório irmão `../agente-ia-rh-frontend` e conversa com esta API em `/api`, porta 3333. Todos os dados são fictícios. Detalhes de instalação, variáveis, rotas e esteira estão no `README.md`.
 
+## Idioma do código
+
+- Código inteiramente em inglês, inclusive os termos do negócio: pastas, arquivos, tipos, funções, variáveis, campos e valores dos JSON, rotas, campos e valores da API, variáveis de ambiente, scripts, logs e códigos de erro. Os nomes seguem o [glossário](docs/glossario.md); termo novo entra no glossário antes de entrar no código.
+- Em português: comentários, nomes dos testes (`describe` e `it`), documentação, textos ao colaborador e ao RH (mensagens do bot, `message` dos erros, conteúdo da base e nomes dos temas), prompts do Claude, `keywords` dos temas, regex de entrada e comandos digitados pelo colaborador.
+- Ficam como estão: CLT, PJ, DP, RM, CPF, os ids dos itens existentes (`va-valor` etc.) e os ids dos perfis de demonstração. Itens novos têm id em inglês.
+- Erros da API no formato `{ code, message }`: `code` em inglês, em UPPER_SNAKE (`EMPLOYEE_NOT_FOUND`), e `message` em português.
+- A migração é feita em etapas (glossário, seção "Regra de idioma"). Até terminar, o código mistura os dois idiomas: não renomeie fora da etapa em andamento.
+
 ## Regras que não mudam sem pedir
 
-- **`src/data/base.json` é a única fonte de respostas do agente.** O formato do arquivo não muda. A camada 7 só gera com trechos da base liberados para o perfil, não chama o Claude sem item relevante e descarta resposta cujo `itensUsados` venha vazio ou com id não enviado.
+- **`src/data/base.json` é a única fonte de respostas do agente.** O formato do arquivo só muda na etapa dos dados da migração para inglês: campos em inglês e `topicId` ligando o item ao `id` do tema (ver o glossário). Fora disso, não muda sem pedido. A camada 7 só gera com trechos da base liberados para o perfil, não chama o Claude sem item relevante e descarta resposta cujo `itensUsados` venha vazio ou com id não enviado.
 - O campo `observacao` dos itens é anotação interna: nunca vai para o Claude, para o chat nem para o `GET /api/base`.
 - IA só na camada 7 (Claude Haiku 5.5); as demais camadas são regras e respostas aprovadas.
 - Uma única mensagem (balão) por resposta: cada balão tem custo no WhatsApp.
@@ -57,5 +65,11 @@ API Fastify + TypeScript da demonstração local de um chatbot de RH para WhatsA
 - `npm run test:rag` testa o buscador por embeddings com o modelo real (baixa para `.cache/`).
 - `npm run avaliar:busca` mede a busca sobre `test/avaliacao/perguntas.json`. Antes de trocar o buscador padrão ou mexer em limiares, rode a avaliação e registre em `docs/avaliacao/`. Limiares se escolhem pela distribuição do conjunto, não por pergunta.
 - Testes de rota em `test/rotas/`, um arquivo por rota, com o helper `test/helpers/app.ts`.
+- Redes de segurança da migração para inglês, que não podem ser afrouxadas para fazer um teste passar:
+  - `test/rotas/api-contract.test.ts` fixa o conjunto exato de chaves de cada resposta da API. Mudança de contrato atualiza esse teste e o front no mesmo passo.
+  - `test/prompt-contract.test.ts` confere se o prompt de sistema cita o nome da ferramenta, os campos da saída e os temas internos do esquema.
+  - `test/env-example.test.ts` confere se o `.env.example` tem as mesmas variáveis do `env.ts`.
+  - `src/legacy-env.ts` lista os nomes antigos de variáveis e avisa no log da subida quando o ambiente ainda usa um deles.
+- Linha de base da migração (testes, busca e ponta a ponta) em `docs/avaliacao/linha-de-base-migracao.md`. A busca precisa continuar idêntica a cada etapa.
 - Documentação de qualidade (ISTQB/ISO 25010) em `docs/qualidade/`. Ao mudar a esteira, as rotas ou a base, atualize o catálogo de testes e a matriz de rastreabilidade.
 - Antes de commitar: `npm run typecheck`, `npm run lint` e `npm test` sem erros.
