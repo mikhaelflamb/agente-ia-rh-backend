@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { env } from '../../src/env.js';
 import { confirmacaoCerta, criarAppDeTeste, ids } from '../helpers/app.js';
 
 // Roteiro detalhado da esteira pelo POST /api/chat (complementa chat.test.ts). Casos cobertos:
@@ -26,10 +27,10 @@ describe('camada 1: recepção e controle', () => {
     expect((await enviar('bruno', 'a'.repeat(501))).camada).toBe(1);
   });
 
-  it('mais de 10 mensagens por minuto', async () => {
+  it('mais de LIMITE_POR_MINUTO mensagens por minuto', async () => {
     const sessaoId = await identificar('bruno');
     let saida = await enviar('bruno', 'oi', sessaoId);
-    for (let i = 0; i < 9; i++) saida = await enviar('bruno', 'oi', sessaoId);
+    for (let i = 0; i < env.LIMITE_POR_MINUTO - 2; i++) saida = await enviar('bruno', 'oi', sessaoId);
     expect(saida.camada).toBe(1);
   });
 });
@@ -145,7 +146,7 @@ describe('camadas 3 e 4: atendente e comandos', () => {
     expect(saida.trilha[2].resultado).toBe('resolveu');
     expect(saida.alerta).toBe(true);
     expect(saida.estadoSessao).toBe('com-atendente');
-    expect(saida.respostas[0]).toContain('encaminhada para o atendente');
+    expect(saida.respostas).toEqual([]);
     const alertas = await listar<{ perfilId: string; tipo: string }>('/api/alertas');
     expect(alertas[0]).toMatchObject({ perfilId: 'diego', tipo: 'burla' });
   });
@@ -384,12 +385,11 @@ describe('fora de escopo, dados pessoais e atendente silencioso', () => {
     expect((await enviar('carla', 'qual a previsão do tempo?', sessaoId)).estadoSessao).toBe('identificado');
   });
 
-  it('no modo atendente, só a primeira mensagem recebe o aviso de encaminhamento', async () => {
+  it('no modo atendente, o bot não responde nem à primeira mensagem', async () => {
     const sessaoId = await identificar('bruno');
     await enviar('bruno', 'quero falar com um atendente', sessaoId);
     const primeira = await enviar('bruno', 'é sobre o meu vale', sessaoId);
-    expect(primeira.respostas).toHaveLength(1);
-    expect(primeira.respostas[0]).toContain('encaminhada');
+    expect(primeira.respostas).toEqual([]);
     const segunda = await enviar('bruno', 'alguém aí?', sessaoId);
     expect(segunda.camada).toBe(3);
     expect(segunda.respostas).toEqual([]);

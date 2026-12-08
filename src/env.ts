@@ -42,8 +42,15 @@ const envSchema = z.object({
   // Limiares na escala dos embeddings (o cosseno do e5 fica entre 0,85 e 0,96), escolhidos pela avaliação da busca
   LIMIAR_APROVADA_EMB: z.coerce.number().min(0).max(1).default(0.95),
   LIMIAR_GERADA_EMB: z.coerce.number().min(0).max(1).default(0.89),
+  // Trechos da camada 7: os 3 primeiros relevantes e os seguintes a até MARGEM_TRECHOS do 1º, até MAX_TRECHOS
+  MARGEM_TRECHOS: z.coerce.number().min(0).max(1).default(0.05),
+  MAX_TRECHOS: z.coerce.number().int().min(3).default(5),
   // Minutos de bloqueio do perfil depois de 3 confirmações erradas
   BLOQUEIO_MINUTOS: z.coerce.number().positive().default(30),
+  // Mensagens por minuto de cada perfil na esteira do bot (as do modo atendente não contam)
+  LIMITE_POR_MINUTO: z.coerce.number().int().positive().default(20),
+  // Arquivo do estado que sobrevive ao reinício (gasto do dia e bloqueios); a pasta fica fora do git
+  ESTADO_ARQUIVO: z.string().min(1).default('./dados-runtime/estado.json'),
   NODE_ENV: z.string().default('development'),
 });
 

@@ -6,6 +6,7 @@ import { CONTRATOS, NIVEIS } from '../dominio/tipos.js';
 import type { ItemBase, Perfil, Tema } from '../dominio/tipos.js';
 
 // Esquemas que validam os JSON na carga: qualquer campo fora do formato derruba a API com mensagem clara
+// (com o id do item e a posição no array, ex.: "item va-valor [12].revisadoEm")
 
 const perfilSchema = z.discriminatedUnion('cadastrado', [
   z.object({
@@ -60,12 +61,51 @@ const temaSchema = z.object({
   termos: z.array(z.string().min(1)).optional(),
 });
 
-function validar<T>(arquivo: string, schema: z.ZodType<T>, dados: unknown): T {
+/** "[12].revisadoEm" a partir do caminho do zod */
+function caminhoDe(caminho: PropertyKey[]): string {
+  return (
+    caminho
+      .map((parte) => (typeof parte === 'number' ? `[${parte}]` : `.${String(parte)}`))
+      .join('')
+      .replace(/^\./, '') || '(raiz)'
+  );
+}
+
+/** Id do elemento na posição, nos dados ainda não validados (sem id válido, undefined) */
+function idNaPosicao(dados: unknown, posicao: PropertyKey | undefined): string | undefined {
+  if (!Array.isArray(dados) || typeof posicao !== 'number') return undefined;
+  const elemento: unknown = dados[posicao];
+  if (typeof elemento !== 'object' || elemento === null || !('id' in elemento)) return undefined;
+  return typeof elemento.id === 'string' && elemento.id ? elemento.id : undefined;
+}
+
+/** Valida um JSON da pasta data; o erro lista cada campo inválido com o id do elemento ("item"/"perfil") e a posição */
+export function validar<T>(arquivo: string, schema: z.ZodType<T>, dados: unknown, rotulo = 'item'): T {
   const resultado = schema.safeParse(dados);
   if (!resultado.success) {
-    throw new Error(`Arquivo src/data/${arquivo} fora do formato:\n${z.prettifyError(resultado.error)}`);
+    const linhas = resultado.error.issues.map((problema) => {
+      const id = idNaPosicao(dados, problema.path[0]);
+      return `- ${id ? `${rotulo} ${id} ` : ''}${caminhoDe(problema.path)}: ${problema.message}`;
+    });
+    throw new Error(`Arquivo src/data/${arquivo} fora do formato:\n${linhas.join('\n')}`);
   }
   return resultado.data;
+}
+
+/** Todo item usa um tema de temas.json com ao menos um termo: a trava da camada 6 (mencionaTema) depende deles */
+export function verificarTemas(itens: ItemBase[], temas: Tema[]) {
+  const porNome = new Map(temas.map((tema) => [tema.nome, tema]));
+  const erros = itens.flatMap(({ id, tema }, posicao) => {
+    const encontrado = porNome.get(tema);
+    if (!encontrado) return [`- item ${id} [${posicao}] usa o tema "${tema}", que não existe em temas.json`];
+    if (!encontrado.termos?.length) {
+      return [
+        `- item ${id} [${posicao}] usa o tema "${tema}", que não tem termos em temas.json (a trava da camada 6 depende deles)`,
+      ];
+    }
+    return [];
+  });
+  if (erros.length > 0) throw new Error(`Arquivo src/data/base.json com tema inválido:\n${erros.join('\n')}`);
 }
 
 function semIdsRepetidos(arquivo: string, lista: { id: string }[]) {
@@ -76,7 +116,7 @@ function semIdsRepetidos(arquivo: string, lista: { id: string }[]) {
   }
 }
 
-export const perfis: Perfil[] = validar('perfis.json', z.array(perfilSchema), perfisJson);
+export const perfis: Perfil[] = validar('perfis.json', z.array(perfilSchema), perfisJson, 'perfil');
 export const itens: ItemBase[] = validar('base.json', z.array(itemSchema), baseJson);
 export const temas: Tema[] = validar('temas.json', z.array(temaSchema), temasJson).sort(
   (a, b) => a.ordem - b.ordem,
@@ -84,6 +124,7 @@ export const temas: Tema[] = validar('temas.json', z.array(temaSchema), temasJso
 
 semIdsRepetidos('perfis.json', perfis);
 semIdsRepetidos('base.json', itens);
+verificarTemas(itens, temas);
 
 export function buscarPerfil(id: string): Perfil | undefined {
   return perfis.find((perfil) => perfil.id === id);

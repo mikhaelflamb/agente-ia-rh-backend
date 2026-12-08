@@ -5,7 +5,7 @@ import { itens as todosItens } from '../data/carregar.js';
 import { itensParaPerfil } from '../dominio/filtro.js';
 import type { ItemBase, Perfil } from '../dominio/tipos.js';
 import { env } from '../env.js';
-import { ranquear } from '../esteira/busca.js';
+import { dentroDaMargem, ranquear } from '../esteira/busca.js';
 import { criarEmbeddings } from './embeddings.js';
 import { criarIndice, type MetadataItem } from './indice.js';
 
@@ -93,8 +93,6 @@ export class BuscadorEmbeddings implements Buscador {
 
 /** Constante do Reciprocal Rank Fusion: amortece a diferença entre o 1º e os seguintes */
 export const RRF_K = 60;
-/** Itens da fusão que vão para o Claude na camada 7 */
-export const ITENS_HIBRIDO = 3;
 /**
  * Para a camada 6, o 1º do TF-IDF precisa estar entre estes primeiros dos embeddings. Com 3, a avaliação teve
  * 4 respostas prontas com o item errado; com 1 (o mesmo 1º lugar nos dois), a camada 6 fica conservadora.
@@ -104,7 +102,7 @@ const CONCORDANCIA_EMBEDDINGS = 1;
 /**
  * TF-IDF + embeddings por Reciprocal Rank Fusion. Cada buscador já aplica o filtro de perfil antes de buscar.
  * - camada 6: só quando o TF-IDF passa do limiar de aprovada e o 1º dele é também o 1º dos embeddings;
- * - camada 7: os 3 primeiros da fusão;
+ * - camada 7: os 3 primeiros da fusão e os seguintes a até MARGEM_TRECHOS do 1º, até MAX_TRECHOS;
  * - camada 8 sem Claude: só quando os dois ficam abaixo dos próprios limiares de geração.
  * O score é o RRF normalizado: 1 para o 1º lugar nos dois rankings.
  */
@@ -150,11 +148,13 @@ export class BuscadorHibrido implements Buscador {
     const temTema =
       (lexical[0]?.score ?? 0) >= this.tfidf.limiares.gerada || (semantica[0]?.score ?? 0) >= this.embeddings.limiares.gerada;
 
+    // A margem conta a partir do maior score (com a concordância, o 1º da lista pode não ser o maior)
+    const primeiro = Math.max(...ordenados.map(({ rrf }) => rrf)) / maximo;
     return ordenados.slice(0, k).map(({ item, rrf }, posicao) => ({
       item,
       score: rrf / maximo,
       aprovado: concordam && posicao === 0,
-      relevante: temTema && posicao < ITENS_HIBRIDO,
+      relevante: temTema && dentroDaMargem(posicao, rrf / maximo, primeiro),
     }));
   }
 }

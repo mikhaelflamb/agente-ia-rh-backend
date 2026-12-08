@@ -48,10 +48,13 @@ Todas são opcionais; sem o `.env`, a API sobe com os valores padrão e sem IA.
 | `LIMIAR_APROVADA` | `0.55` | Similaridade mínima para a camada 6 devolver uma resposta aprovada |
 | `LIMIAR_GERADA` | `0.25` | Similaridade mínima para a camada 7 tentar gerar uma resposta |
 | `BLOQUEIO_MINUTOS` | `30` | Minutos de bloqueio do perfil depois de 3 confirmações erradas; depois disso, as tentativas zeram |
+| `LIMITE_POR_MINUTO` | `20` | Mensagens por minuto de cada perfil na esteira do bot; acima disso, a camada 1 pede para aguardar. Com o atendente ativo, as mensagens não contam e são sempre encaminhadas (acima do limite, só um aviso no log) |
 | `RETRIEVER` | `hibrido` | Busca da esteira: `hibrido` (TF-IDF + embeddings, por Reciprocal Rank Fusion), `tfidf` (lexical) ou `embeddings` (semântica). Veja "Busca" abaixo |
 | `EMBEDDINGS_MODELO` | `Xenova/multilingual-e5-small` | Modelo de embeddings local (Transformers.js), baixado para `.cache/` na primeira execução |
 | `LIMIAR_APROVADA_EMB` | `0.95` | Como `LIMIAR_APROVADA`, na escala dos embeddings |
 | `LIMIAR_GERADA_EMB` | `0.89` | Como `LIMIAR_GERADA`, na escala dos embeddings |
+| `MARGEM_TRECHOS` | `0.05` | Camada 7: além dos 3 primeiros relevantes, vão ao Claude os seguintes com score a até esta distância do 1º |
+| `MAX_TRECHOS` | `5` | Máximo de trechos enviados ao Claude na camada 7 (mínimo 3) |
 
 Os preços servem só para calcular o custo exibido; atualize-os se trocar de modelo.
 
@@ -97,8 +100,8 @@ Cada mensagem passa pelas camadas em ordem. A primeira que resolver responde e a
 
 | Camada | O que faz | Arquivo |
 | --- | --- | --- |
-| 1. Recepção e controle | Recusa mensagem vazia, com mais de 500 caracteres ou acima de 10 por minuto. O limite por minuto vale para o perfil, em qualquer sessão | `src/esteira/camadas/camada1-controle.ts` |
-| 2. Identificação | Bloqueia número não cadastrado; pede data de nascimento e 3 primeiros dígitos do CPF. Mensagem sem cara de confirmação (sem data nem 3 dígitos) não conta tentativa: vira a dúvida pendente e o bot pede os dados de novo. As confirmações erradas se acumulam **por perfil** (no produto, por telefone): na 3ª, o perfil fica bloqueado por `BLOQUEIO_MINUTOS` em todas as sessões; abrir sessão nova ou reiniciar a conversa não libera. O registro fica em `src/esteira/controle-perfil.ts` | `src/esteira/camadas/camada2-identificacao.ts` |
+| 1. Recepção e controle | Recusa mensagem vazia, com mais de 500 caracteres ou acima de `LIMITE_POR_MINUTO` (padrão 20) por minuto. O limite vale para o perfil, em qualquer sessão, e só conta mensagens da esteira do bot. Com o atendente ativo, a camada 1 não responde | `src/esteira/camadas/camada1-controle.ts` |
+| 2. Identificação | Bloqueia número não cadastrado; pede data de nascimento e 3 primeiros dígitos do CPF. Mensagem sem cara de confirmação (sem data nem 3 dígitos) não conta tentativa: vira dúvida pendente e o bot pede os dados de novo. Ficam até 3 dúvidas pendentes, em ordem; depois da confirmação, a mais recente é respondida e as outras são lembradas no mesmo balão ("Você também perguntou sobre…"). As confirmações erradas se acumulam **por perfil** (no produto, por telefone): na 3ª, o perfil fica bloqueado por `BLOQUEIO_MINUTOS` em todas as sessões; abrir sessão nova ou reiniciar a conversa não libera. O registro fica em `src/esteira/controle-perfil.ts` | `src/esteira/camadas/camada2-identificacao.ts` |
 | 3. Atendimento humano ativo | Com atendente na conversa, só encaminha; "encerrar atendimento" volta ao bot. Ofensa, assédio e burla geram alerta ao RH (`alerta: true`), mas a mensagem segue para o atendente | `src/esteira/camadas/camada3-atendente.ts` |
 | 4. Comandos e mensagens padrão | Saudação, agradecimento, frases de condução ("tenho outra dúvida", "ok"), pedido de atendente (transbordo), "sair" e pedido de dado pessoal (salário, holerite, saldo de férias, banco de horas, descontos do mês), que recebe a orientação de consultar o portal do RM ou o DP. Se a base tem resposta aprovada para a pergunta, ela vence o dado pessoal | `src/esteira/camadas/camada4-comandos.ts` |
 | 5. Filtro de segurança | Ofensas e assédio (alerta de conduta), tentativas de burla (alerta de burla) e assuntos fora de escopo (esportes, entretenimento, notícias, clima, política, receitas), que recebem recusa educada sem lacuna. Listas em `src/esteira/listas-seguranca.ts` | `src/esteira/camadas/camada5-seguranca.ts` |
@@ -170,7 +173,8 @@ Invoke-RestMethod "$api/lacunas"
 | `alerta` | `true` quando a mensagem gerou um alerta de conduta ou burla ao RH |
 | `custo` | `mensagensBot` (balões enviados) e `llmUsd` (custo real do Claude: resposta, reescrita da pergunta e resumo da memória) |
 | `perguntaReescrita` | Só em continuações: a pergunta usada na busca, reescrita pelo Claude ou, sem chave, a pergunta anterior + a atual |
-| `llm` | `modo` (`claude`, `roteirizado`, `fallback` ou `orcamento-esgotado`) e, quando houve chamada, modelo e tokens |
+| `llm` | `modo` (`claude`, `roteirizado`, `fallback` ou `orcamento-esgotado`) e, quando houve chamada, modelo e tokens. `chamadas` lista cada chamada ao Claude da mensagem (`{ tipo: "reescrita" \| "resumo" \| "resposta", custoUsd }`): uma resposta da camada 6 pode ter custo por causa do resumo da memória |
+| `llmUsada` | `true` quando a camada 7 chamou o gerador, mesmo que a resposta tenha sido descartada e a mensagem tenha terminado na camada 8 |
 
 ### Simulação do atendente (`/chat/atendente`)
 
@@ -228,7 +232,7 @@ As camadas 4 a 8 usam a busca configurada em `RETRIEVER`, pela interface `Buscad
 | --- | --- | --- |
 | `tfidf` | `BuscadorTfidf`: TF-IDF com cosseno sobre a pergunta principal e as variações (`src/esteira/busca.ts`) | `LIMIAR_APROVADA` e `LIMIAR_GERADA` |
 | `embeddings` | `BuscadorEmbeddings`: LangChain.js com `HuggingFaceTransformersEmbeddings` (modelo local, formato e5 com `query: ` e `passage: `) num `MemoryVectorStore`. Cada item vira um documento para a pergunta principal e um por variação (a resposta aprovada fica fora do índice); o resultado fica com o melhor score de cada item | `LIMIAR_APROVADA_EMB` e `LIMIAR_GERADA_EMB` |
-| `hibrido` (padrão) | `BuscadorHibrido`: roda os dois e combina os rankings por Reciprocal Rank Fusion (k=60). Camada 6 só quando o TF-IDF passa de `LIMIAR_APROVADA` e o 1º dele é também o 1º dos embeddings; camada 7 recebe os 3 primeiros da fusão e o Claude escolhe; camada 8 sem Claude só quando os dois ficam abaixo dos próprios limiares de geração | Os dos dois buscadores |
+| `hibrido` (padrão) | `BuscadorHibrido`: roda os dois e combina os rankings por Reciprocal Rank Fusion (k=60). Camada 6 só quando o TF-IDF passa de `LIMIAR_APROVADA` e o 1º dele é também o 1º dos embeddings; camada 7 recebe os 3 primeiros da fusão e os seguintes a até `MARGEM_TRECHOS` do 1º (até `MAX_TRECHOS`), e o Claude escolhe; camada 8 sem Claude só quando os dois ficam abaixo dos próprios limiares de geração | Os dos dois buscadores |
 
 Com `embeddings` ou `hibrido` (o padrão), a API indexa a base ao subir e registra o tempo no log: cerca de 3 s com o modelo em cache. **Na primeira vez, ela baixa o modelo de cerca de 470 MB para `.cache/`**, então precisa de internet e de alguns minutos; rode `npm run dev` uma vez antes de uma demonstração. Sem internet e sem cache, use `RETRIEVER=tfidf`.
 

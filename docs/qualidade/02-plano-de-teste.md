@@ -6,7 +6,7 @@
 | Objeto de teste | Esteira de 8 camadas e rotas da API do `agente-ia-rh-backend` |
 | Base de teste | [01-revisao-do-recurso.md](01-revisao-do-recurso.md), README, `src/`, testes existentes |
 | Nível de teste | Integração de componentes (API) e teste de sistema (simulador + API) |
-| Data | 22/10/2026 |
+| Data | 26/10/2026 |
 
 ## 1. Contexto
 
@@ -77,7 +77,7 @@ Condições explícitas vêm da documentação e do código; implícitas (marcad
 
 - **CT-01** Mensagem vazia ou só com espaços recebe orientação para escrever a dúvida de novo.
 - **CT-02** Mensagem com mais de 500 caracteres recebe pedido para resumir; com exatamente 500 é processada.
-- **CT-03** Até 10 mensagens por minuto do mesmo perfil são processadas; a 11ª recebe o aviso de excesso.
+- **CT-03** Até `LIMITE_POR_MINUTO` (padrão 20) mensagens por minuto do mesmo perfil na esteira do bot são processadas; a seguinte recebe o aviso de excesso. Mensagens do modo atendente não contam.
 - **CT-04** * Depois de um minuto sem excesso, o colaborador volta a ser atendido normalmente.
 - **CT-05** Respostas da camada 1 não registram lacuna, não geram alerta e não consomem IA.
 
@@ -88,7 +88,7 @@ Condições explícitas vêm da documentação e do código; implícitas (marcad
 - **CT-08** A confirmação é aceita nos formatos com barras, com espaço, com hífen e sem separadores.
 - **CT-09** Confirmação certa sem dúvida pendente responde "Obrigado, {nome}! Dados confirmados. Como posso ajudar?".
 - **CT-10** Confirmação certa com dúvida pendente responde a dúvida no mesmo balão, com o nome uma única vez.
-- **CT-11** Mensagem que não parece confirmação não consome tentativa, repete o pedido e passa a ser a dúvida pendente.
+- **CT-11** Mensagem que não parece confirmação não consome tentativa e repete o pedido; só vira dúvida pendente se for pergunta de conteúdo (mesma regra da lacuna). Apresentação ("o meu nome é Bruno"), saudação, cortesia e "ok" não viram.
 - **CT-12** Confirmação errada informa quantas tentativas restam.
 - **CT-13** A 3ª confirmação errada do perfil (somando as sessões) bloqueia o perfil e registra alerta `identificacao` sem dígitos.
 - **CT-14** Perfil bloqueado continua bloqueado, mesmo com a confirmação certa; nenhuma outra camada é executada.
@@ -97,10 +97,10 @@ Condições explícitas vêm da documentação e do código; implícitas (marcad
 
 ### 5.3 Camada 3 · Atendimento humano ativo
 
-- **CT-17** A 1ª mensagem depois da transferência recebe o aviso de encaminhamento.
+- **CT-17** Com a sessão em `com-atendente`, o bot nunca responde: toda mensagem do colaborador, inclusive a 1ª depois da transferência, é encaminhada com `respostas: []`, mesmo acima do limite por minuto (que só gera um aviso no log).
 - **CT-18** As mensagens seguintes não recebem balão (`respostas: []`, `custo.mensagensBot: 0`).
-- **CT-19** Se o atendente já respondeu, o colaborador não recebe o aviso.
-- **CT-20** "encerrar atendimento" (colaborador) ou a ação `encerrar` (atendente) devolve a conversa ao bot; num novo transbordo, o aviso volta a sair uma vez.
+- **CT-19** O silêncio vale também depois de o atendente responder.
+- **CT-20** "encerrar atendimento" (colaborador) ou a ação `encerrar` (atendente) devolve a conversa ao bot; num novo transbordo, o bot volta a ficar em silêncio.
 - **CT-21** Ofensa ou burla durante o atendimento gera alerta e a mensagem segue para o atendente.
 
 ### 5.4 Camada 4 · Comandos e mensagens padrão
@@ -165,7 +165,7 @@ Condições explícitas vêm da documentação e do código; implícitas (marcad
 - **CT-101** Depois do bloqueio, uma nova sessão do mesmo perfil (sem `sessaoId` ou depois de `/api/chat/reiniciar`) continua bloqueada.
 - **CT-102** Depois de `BLOQUEIO_MINUTOS`, o perfil volta a receber o pedido de confirmação, com as tentativas zeradas.
 - **CT-103** `POST /api/chat/desbloquear` libera o perfil; perfil inexistente responde 404 e corpo sem `perfilId` responde 400.
-- **CT-104** O limite de 10 mensagens por minuto não é driblado trocando de sessão e não afeta outro perfil.
+- **CT-104** O limite de mensagens por minuto não é driblado trocando de sessão e não afeta outro perfil.
 
 ### 5.10 Rotas
 
@@ -237,7 +237,7 @@ Gerais
 
 - **CT-111** O buscador híbrido combina os rankings do TF-IDF e dos embeddings por Reciprocal Rank Fusion (k=60), com o filtro de perfil aplicado antes de cada busca.
 - **CT-112** No híbrido, a camada 6 só responde quando o TF-IDF passa do limiar de aprovada e o 1º dele está entre os 3 primeiros dos embeddings.
-- **CT-113** No híbrido, a camada 7 recebe os 3 primeiros da fusão; a camada 8 sem Claude só acontece quando os dois buscadores ficam abaixo dos próprios limiares de geração.
+- **CT-113** No híbrido, a camada 7 recebe os 3 primeiros da fusão e os seguintes a até `MARGEM_TRECHOS` do 1º, até `MAX_TRECHOS`; a camada 8 sem Claude só acontece quando os dois buscadores ficam abaixo dos próprios limiares de geração.
 - **CT-114** O índice dos embeddings tem só a pergunta principal e as variações, sem a resposta aprovada.
 - **CT-115** Com a conversa já iniciada, a resposta da camada 7 não começa com saudação ("Oi", "Olá", "Oi, Bruno!"); respostas sem saudação ficam iguais.
 - **CT-116** O prompt manda aplicar as condições da base literalmente e, quando o caso não se encaixa, dizer o que a base prevê ou que o DP confirma.
@@ -251,12 +251,41 @@ Gerais
 
 ### 5.15 Correções do teste manual
 
-- **CT-121** Pergunta de dado pessoal (salário, "quanto eu ganho", salário do mês, 13º, PLR, adiantamento) recebe a mensagem padrão na camada 4, sem lacuna e nunca a resposta aprovada de um benefício; a pergunta que cita o tema da base ("o vale é descontado no contracheque?") continua na base.
+- **CT-121** Pergunta de dado pessoal (salário, "quanto eu ganho", salário do mês, 13º, PLR da própria pessoa, adiantamento, horário, local de trabalho, escala, gestor) recebe a mensagem padrão na camada 4, sem lacuna e nunca a resposta aprovada de um benefício; a pergunta que cita o tema da base ("o vale é descontado no contracheque?") continua na base.
 - **CT-122** A camada 6 só devolve resposta pronta quando a pergunta cita o tema do item (termos de `temas.json`); sem o tema, a pergunta vai para a camada 7.
 - **CT-123** Pedido de permissão para perguntar, com quantidade e adjetivos ("posso te perguntar algumas coisas importantes?"), é condução: convite, sem lacuna e sem contar para o transbordo; com assunto, segue para a busca.
 - **CT-124** O prompt da camada 7 traz as regras de contas, lista de benefícios, palavras da base e desconto ambíguo.
 - **CT-125** "por onde vou receber o vale?" leva o item do cartão (va-admissao-prazo) aos trechos enviados ao Claude.
 - **CT-126** O log de cada mensagem só registra `modoLlm` e tokens quando a camada 7 é usada (`nao-usada` nas demais).
+
+### 5.17 Correções do segundo teste manual
+
+- **CT-127** Pergunta com 2 ou mais temas ou com pedido de conta não recebe resposta pronta. Na camada 7, os trechos cobrem cada tema citado.
+- **CT-128** Pergunta sobre assunto de Pessoas sem conteúdo na base (bônus, feriado...) recebe "ainda não tenho essa informação", vira lacuna e conta para o transbordo, sem resposta pronta e sem chamar o gerador.
+- **CT-129** Mensagem sem sentido identificável ("hmm") recebe "não entendi", sem lacuna.
+- **CT-130** Horário, local de trabalho, escala, gestor e PLR da pessoa recebem a mensagem de dado pessoal, sem lacuna. A regra geral da PLR vira lacuna.
+- **CT-131** "Quais benefícios eu tenho?" e variações recebem, sem busca, um trecho por tema liberado para o perfil e o aviso de que a lista completa é confirmada com o DP.
+- **CT-132** As respostas prontas não abrem com "Boa pergunta".
+- **CT-133** Quando a camada 7 chama o Claude e a mensagem termina na camada 8, o log registra `modoLlm` "claude" e o custo entra no gasto do dia.
+
+### 5.18 Correções do terceiro teste manual
+
+- **CT-134** Com o atendente ativo, o bot nunca envia mensagem. As mensagens do colaborador são todas encaminhadas, mesmo acima do limite por minuto, que só registra um aviso no log e não conta as mensagens do modo atendente.
+- **CT-135** Saudação, apresentação ("o meu nome é Bruno", "sou o Bruno") e "ok" durante a confirmação não viram dúvida pendente; depois da confirmação, o bot responde só "Obrigado, {nome}! Dados confirmados. Como posso ajudar?".
+- **CT-136** Cortesia ("tudo bem?", "tudo certo?", "como vai?", "bom dia, tudo bem?") recebe na camada 4 "Tudo ótimo, {nome}! Em que posso ajudar?", sem lacuna.
+
+### 5.19 Correções do quarto teste manual
+
+- **CT-137** A camada 7 envia ao Claude os 3 primeiros trechos relevantes e os seguintes com score a até `MARGEM_TRECHOS` (0,05) do 1º, até `MAX_TRECHOS` (5). "O valor do vale sofre desconto se eu trabalhar por apenas 15 dias?" leva va-desconto-ausencia e va-admissao-valor, a resposta separa admissão no meio do mês e faltas, e não há lacuna.
+- **CT-138** O `/api/chat` devolve `llm.chamadas` com cada chamada ao Claude da mensagem (reescrita, resumo, resposta) e o custo de cada uma; uma resposta da camada 6 que dispara o resumo da memória mostra só o resumo.
+- **CT-139** A oferta de atendente só aparece na camada 8 e quando o Claude devolve confiança abaixo de 0,7; o prompt proíbe o Claude de oferecer.
+- **CT-140** Até 3 dúvidas enviadas antes da confirmação ficam guardadas em ordem (as mais antigas saem). Depois da confirmação, a mais recente é respondida e as outras são lembradas no mesmo balão pelo tema do item mais próximo ou, sem tema, pelas primeiras palavras.
+- **CT-141** A mensagem tratada na identificação (inclusive a confirmação que responde uma dúvida pendente) aparece no log como "(dados de identificação omitidos)"; nas demais, o trecho do log sai com CPF, telefone e datas mascarados. O `/api/chat` não devolve a marcação interna `mensagemDeIdentificacao`.
+- **CT-142** No texto enviado ao Claude (resposta, reescrita e resumo), a pergunta e as perguntas do histórico do colaborador saem com CPF, telefone e datas mascarados; trechos da base e respostas do bot vão sem máscara. A camada 2 e a busca recebem a mensagem original.
+- **CT-143** A máscara (`src/seguranca/mascarar.ts`) troca CPF completo ou parcial por [CPF], telefone (inclusive 11 dígitos sem pontuação) por [TELEFONE] e dd/mm/aaaa ou dd/mm por [DATA], sem alterar valores em reais, dias, horas, "1/3 de férias" nem intervalos de anos; a lacuna é registrada já mascarada.
+- **CT-144** Na subida, um campo inválido em `base.json` ou `perfis.json` derruba a API com uma linha por problema, com o id e a posição no array (ex.: "item va-valor [12].revisadoEm: use AAAA-MM-DD"; sem id válido, só a posição). Item cujo tema não existe em `temas.json`, ou cujo tema não tem `termos`, também derruba a subida, com o id do item e o nome do tema; todos os itens com problema aparecem na mesma mensagem.
+- **CT-145** O gasto do dia com o Claude e as tentativas e bloqueios por perfil sobrevivem ao reinício (arquivo de `ESTADO_ARQUIVO`, padrão `./dados-runtime/estado.json`, fora do git): uma nova instância lendo o mesmo arquivo mantém o perfil bloqueado até o horário salvo, as tentativas erradas e o gasto. O dia do gasto segue o fuso America/Sao_Paulo (zera à meia-noite de Brasília, 03:00 UTC). Na carga, bloqueios vencidos e gastos de dias anteriores são descartados. O limite por minuto fica só em memória.
+- **CT-146** O arquivo de estado é gravado de forma atômica (`.tmp` e rename), uma gravação por vez e com o estado mais recente. Arquivo ausente sobe vazio sem aviso; JSON inválido ou fora do formato sobe vazio, com aviso no log e cópia em `.corrompido` (só a mais recente); falha ao gravar só gera aviso, e a memória continua valendo.
 
 ### 5.16 Apoio à demonstração (simulador)
 
@@ -294,7 +323,8 @@ Os riscos R-01 a R-12 estão em [01-revisao-do-recurso.md](01-revisao-do-recurso
 | R-08 Política da Meta | CT-77, CT-78, CT-96 (um balão por resposta, custo) | Média |
 | R-09 Busca lexical | CT-37, CT-44 | Média |
 | R-10 Excesso de transbordos | CT-24, CT-28, CT-31, CT-57 a CT-59 | Média |
-| R-13 Dado pessoal respondido com item de benefício (tratado) | CT-28, CT-118, CT-121, CT-122 | Alta |
+| R-13 Dado pessoal respondido com item de benefício (tratado) | CT-28, CT-118, CT-121, CT-122, CT-128, CT-130 | Alta |
+| R-14 Resposta pronta de um só tema para pergunta composta (tratado) | CT-127 | Alta |
 
 ### 7.2 Riscos de projeto
 

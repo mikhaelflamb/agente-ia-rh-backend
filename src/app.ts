@@ -1,8 +1,11 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import type { ArmazenamentoEstado } from './armazenamento/armazenamento.js';
+import { ArmazenamentoArquivo } from './armazenamento/arquivo.js';
+import { EstadoRuntime } from './armazenamento/estado-runtime.js';
 import { env } from './env.js';
 import { registrarTratamentoDeErros } from './erros.js';
-import type { GeradorResposta } from './esteira/gerador.js';
+import { orcamentoDiario, type GeradorResposta } from './esteira/gerador.js';
 import { definirBuscador, definirGerador } from './esteira/pipeline.js';
 import { criarBuscador, type Buscador } from './rag/buscador.js';
 import { healthRoutes } from './routes/health.js';
@@ -16,6 +19,8 @@ interface OpcoesApp {
   gerador?: GeradorResposta;
   /** Buscador da esteira; sem ele, o configurado em RETRIEVER (com embeddings, indexa a base ao subir) */
   buscador?: Buscador;
+  /** Onde fica o gasto do dia e os bloqueios; sem ele, o arquivo de ESTADO_ARQUIVO (os testes usam a memória) */
+  armazenamento?: ArmazenamentoEstado;
 }
 
 // Cria e configura a instância do Fastify
@@ -41,6 +46,21 @@ export async function buildApp(opcoes: OpcoesApp = {}) {
 
   definirGerador(opcoes.gerador);
   definirBuscador(opcoes.buscador ?? (await criarBuscador(env.RETRIEVER, { info: (mensagem) => app.log.info(mensagem) })));
+
+  // Gasto do dia e bloqueios voltam do armazenamento; arquivo ausente ou ilegível sobe vazio, com aviso no log
+  const registro = { warn: (mensagem: string) => app.log.warn(mensagem) };
+  const estado = new EstadoRuntime(
+    opcoes.armazenamento ?? new ArmazenamentoArquivo(env.ESTADO_ARQUIVO, registro),
+    orcamentoDiario,
+    registro,
+  );
+  await estado.carregar();
+  // Ao fechar (Ctrl+C, SIGTERM), espera a última gravação terminar
+  app.addHook('onClose', async () => {
+    estado.desligar();
+    await estado.aguardarGravacoes();
+  });
+
   registrarTratamentoDeErros(app);
   await app.register(cors, { origin: env.CORS_ORIGIN });
 

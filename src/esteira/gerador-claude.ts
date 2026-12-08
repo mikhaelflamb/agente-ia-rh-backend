@@ -2,6 +2,7 @@ import type { BaseMessage } from '@langchain/core/messages';
 import { AIMessage, HumanMessage, SystemMessage, type UsageMetadata } from '@langchain/core/messages';
 import { z } from 'zod';
 import type { PerfilCadastrado } from '../dominio/tipos.js';
+import { env } from '../env.js';
 import type { ItemRelevante } from './busca.js';
 import { TEMAS_SEM_LACUNA } from './conversa.js';
 import {
@@ -16,6 +17,7 @@ import {
 import type { OrcamentoDiario } from './orcamento.js';
 import { PROMPT_REESCRITA, PROMPT_RESUMO, PROMPT_SISTEMA } from './prompt-sistema.js';
 import type { Troca } from './sessoes.js';
+import { mascararDadosPessoais } from '../seguranca/mascarar.js';
 
 /** US$ por milhão de tokens */
 export interface PrecosLlm {
@@ -64,7 +66,6 @@ export interface OpcoesClaude {
   registro?: Registro;
 }
 
-const MAX_ITENS = 4;
 const MAX_TROCAS = 4;
 const JANELA_MS = 60 * 1000;
 export const MAX_TOKENS_REESCRITA = 80;
@@ -91,8 +92,16 @@ export function calcularCustoUsd(uso: UsageMetadata | undefined, precos: PrecosL
   return tokens / 1_000_000;
 }
 
+// Só o texto do colaborador é mascarado: as respostas do bot e os trechos da base têm telefones do RH que o Claude precisa citar
 function formatarConversa(historico: Troca[]): string {
-  return historico.map((troca) => `Colaborador: ${troca.pergunta}\nAssistente: ${troca.respostas.join(' ')}`).join('\n');
+  return historico
+    .map((troca) => `Colaborador: ${mascararDadosPessoais(troca.pergunta)}\nAssistente: ${troca.respostas.join(' ')}`)
+    .join('\n');
+}
+
+/** Trechos que vão para o Claude: os mais próximos ou, na lista de benefícios, um por tema (todos) */
+function trechosEnviados(itens: ItemRelevante[], opcoes: OpcoesGeracao): ItemRelevante[] {
+  return opcoes.listaBeneficios ? itens : itens.slice(0, env.MAX_TRECHOS);
 }
 
 /** Mensagem do usuário: perfil resumido (sem dados de confirmação), trechos, conversa e pergunta */
@@ -112,8 +121,7 @@ export function montarMensagem(
     `Unidade: ${perfil.unidade}`,
   ].join('\n');
 
-  const trechos = itens
-    .slice(0, MAX_ITENS)
+  const trechos = trechosEnviados(itens, opcoes)
     .map(
       ({ item }) =>
         `[${item.id}] Tema: ${item.tema}\nPergunta: ${item.perguntaPrincipal}\nResposta aprovada: ${item.respostaAprovada}`,
@@ -127,10 +135,15 @@ export function montarMensagem(
     `<trechos>\n${trechos || '(nenhum trecho encontrado)'}\n</trechos>`,
     ...(opcoes.resumo ? [`<resumo_da_conversa>\n${opcoes.resumo}\n</resumo_da_conversa>`] : []),
     `<conversa>\n${conversa || '(início da conversa)'}\n</conversa>`,
-    `<pergunta>\n${pergunta}\n</pergunta>`,
+    `<pergunta>\n${mascararDadosPessoais(pergunta)}\n</pergunta>`,
     // A pergunta completa, reescrita a partir do histórico, ajuda a entender continuações
     ...(opcoes.perguntaReescrita && opcoes.perguntaReescrita !== pergunta
       ? [`<pergunta_reescrita>\n${opcoes.perguntaReescrita}\n</pergunta_reescrita>`]
+      : []),
+    ...(opcoes.listaBeneficios
+      ? [
+          '<instrucao>\nA pessoa pediu a lista dos benefícios. Há um trecho por tema que a base tem para ela: cite cada tema com um resumo de 1 linha, use todos os trechos e diga que a lista completa é confirmada com o Departamento Pessoal.\n</instrucao>',
+        ]
       : []),
     // A confirmação dos dados vai no mesmo balão e já chama a pessoa pelo nome
     ...(opcoes.semNome
@@ -250,7 +263,7 @@ export class GeradorClaude implements GeradorResposta {
     const conteudo = [
       ...(resumo ? [`<resumo_da_conversa>\n${resumo}\n</resumo_da_conversa>`] : []),
       `<conversa>\n${formatarConversa(historico.slice(-MAX_TROCAS)) || '(início da conversa)'}\n</conversa>`,
-      `<mensagem>\n${mensagem}\n</mensagem>`,
+      `<mensagem>\n${mascararDadosPessoais(mensagem)}\n</mensagem>`,
     ].join('\n\n');
     return this.auxiliar('reescrita', this.modeloReescrita, PROMPT_REESCRITA, conteudo);
   }
@@ -314,7 +327,7 @@ export class GeradorClaude implements GeradorResposta {
     }
 
     // Toda resposta precisa citar ao menos um trecho enviado nesta chamada, e só trechos enviados
-    const enviados = new Map(itens.slice(0, MAX_ITENS).map(({ item }) => [item.id, item]));
+    const enviados = new Map(trechosEnviados(itens, opcoes).map(({ item }) => [item.id, item]));
     const ids = saida.data.itensUsados;
     if (ids.length === 0 || ids.some((id) => !enviados.has(id))) {
       this.registro.warn('[camada 7] Claude devolveu uma resposta sem base; tratando como sem certeza');

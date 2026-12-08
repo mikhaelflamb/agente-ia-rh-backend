@@ -5,6 +5,7 @@ import type { PerfilCadastrado } from '../../src/dominio/tipos.js';
 import { GeradorClaude } from '../../src/esteira/gerador-claude.js';
 import { OrcamentoDiario } from '../../src/esteira/orcamento.js';
 import { memoriaDa } from '../../src/rag/memoria.js';
+import { camposDoLog } from '../../src/routes/chat.js';
 import { criarAppDeTeste, ids } from '../helpers/app.js';
 import { criarChatFalso, CUSTO_USO, CUSTO_USO_CURTO, PRECOS } from '../helpers/chat-falso.js';
 
@@ -94,11 +95,44 @@ describe('POST /api/chat no modo claude (mock)', () => {
     expect(saida.llm.modo).toBe('claude');
   });
 
+  it.each([
+    ['confiança baixa', { ...RESPOSTA_PADRAO, confianca: 0.2 }],
+    ['resposta sem base', { ...RESPOSTA_PADRAO, itensUsados: [] }],
+  ])('%s: termina na camada 8, mas o log registra modoLlm "claude" e o custo entra no gasto do dia', async (_caso, saida) => {
+    saidaResposta = saida;
+    const resposta = await teste.perguntar('bruno', CASO_ESPECIFICO);
+    expect(resposta.camada).toBe(8);
+    expect(resposta.llmUsada).toBe(true);
+    expect(resposta.custo.llmUsd).toBeCloseTo(CUSTO_USO, 10);
+    expect(orcamento.gastoHojeUsd()).toBeCloseTo(CUSTO_USO, 10);
+    expect(camposDoLog('bruno', CASO_ESPECIFICO, resposta, 10)).toMatchObject({
+      camada: 8,
+      modoLlm: 'claude',
+      tokensEntrada: 6500,
+      custoUsd: CUSTO_USO,
+    });
+  });
+
+  it('lista de benefícios: um trecho por tema vai para o Claude, sem busca', async () => {
+    saidaResposta = {
+      resposta: 'Bruno, na base tenho informações sobre o vale alimentação e o plano CEN1. A lista completa é confirmada com o DP.',
+      tema: 'Vale Alimentação / Refeição',
+      confianca: 0.9,
+      itensUsados: ['va-operadora', 'ps-cen1'],
+    };
+    const saida = await teste.perguntar('bruno', 'Quais benefícios eu tenho?');
+    expect(saida.camada).toBe(7);
+    expect(ids(saida)).toEqual(['va-operadora', 'ps-cen1']);
+    const prompt = promptDa(chat.resposta.mock.calls[0] as [BaseMessage[], unknown]);
+    expect([...prompt.matchAll(/\[([a-z0-9-]+)\] Tema/g)].map((achado) => achado[1])).toEqual(['va-operadora', 'ps-cen1']);
+    expect(prompt).toContain('A pessoa pediu a lista dos benefícios');
+  });
+
   it('erro do modelo cai no fallback roteirizado', async () => {
     falhar = true;
     const saida = await teste.perguntar('bruno', CASO_ESPECIFICO);
     expect(saida.camada).toBe(7);
-    expect(saida.llm).toEqual({ modo: 'fallback' });
+    expect(saida.llm).toEqual({ modo: 'fallback', chamadas: [] });
     expect(saida.custo.llmUsd).toBe(0);
     expect(ids(saida)).toContain('va-admissao-valor');
   });

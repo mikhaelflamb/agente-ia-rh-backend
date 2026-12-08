@@ -1,6 +1,7 @@
 import type { FastifyInstance, InjectOptions } from 'fastify';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 import { buildApp } from '../../src/app.js';
+import { ArmazenamentoMemoria } from '../../src/armazenamento/memoria.js';
 import { buscarPerfil } from '../../src/data/carregar.js';
 import { limparControlePerfis } from '../../src/esteira/controle-perfil.js';
 import type { GeradorResposta } from '../../src/esteira/gerador.js';
@@ -10,7 +11,7 @@ import { limparRegistros } from '../../src/esteira/registros.js';
 import { limparSessoes } from '../../src/esteira/sessoes.js';
 
 // App de teste: um por arquivo, com sessões, alertas, lacunas, bloqueios e orçamento zerados antes de cada teste.
-// Tudo via app.inject(): sem servidor, sem porta e sem rede.
+// Tudo via app.inject(): sem servidor, sem porta, sem rede e sem gravar o estado em disco (armazenamento em memória).
 
 export interface OpcoesAppTeste {
   /** Gerador da camada 7 (ex.: GeradorClaude com cliente mockado); sem ele, o roteirizado */
@@ -28,7 +29,7 @@ export function criarAppDeTeste(opcoes: OpcoesAppTeste = {}) {
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    app = await buildApp({ logger: false, gerador: opcoes.gerador });
+    app = await buildApp({ logger: false, gerador: opcoes.gerador, armazenamento: new ArmazenamentoMemoria() });
   });
 
   afterAll(async () => {

@@ -19,6 +19,14 @@ export interface InfoLlm {
   tokensSaida?: number;
   tokensCacheLeitura?: number;
   tokensCacheEscrita?: number;
+  /** Chamadas ao Claude nesta mensagem, com o custo de cada uma (no /api/chat, sempre presente) */
+  chamadas?: ChamadaLlm[];
+}
+
+/** Uma chamada ao Claude: resposta (camada 7), reescrita da pergunta ou resumo da memória */
+export interface ChamadaLlm {
+  tipo: 'reescrita' | 'resumo' | 'resposta';
+  custoUsd: number;
 }
 
 export interface RespostaGerada {
@@ -40,7 +48,12 @@ export interface OpcoesGeracao {
   resumo?: string;
   /** Pergunta completa reescrita a partir do histórico (continuações) */
   perguntaReescrita?: string;
+  /** "Quais benefícios eu tenho?": os itens são um por tema liberado para o perfil, e todos entram na resposta */
+  listaBeneficios?: boolean;
 }
+
+/** Primeira frase de uma resposta aprovada (resumo de 1 linha na lista de benefícios) */
+const primeiraFrase = (texto: string) => texto.split(/(?<=[.!?])\s/)[0];
 
 /** Resultado das chamadas curtas ao Claude (reescrita da pergunta e resumo da memória) */
 export interface RespostaAuxiliar {
@@ -85,6 +98,17 @@ export class GeradorRoteirizado implements GeradorResposta {
         confianca: 1,
         itensUsados: [],
         tema: TEMA_CONDUCAO,
+        llm: { modo: 'roteirizado' },
+        custoUsd: 0,
+      };
+    }
+
+    if (opcoes.listaBeneficios) {
+      const linhas = itens.map(({ item }) => `${item.tema}: ${primeiraFrase(item.respostaAprovada)}`);
+      return {
+        texto: [mensagens.aberturaBeneficios(nome), ...linhas, mensagens.fechamentoBeneficios].join('\n\n'),
+        confianca: itens.length > 0 ? 1 : 0,
+        itensUsados: itens.map(({ item }) => item),
         llm: { modo: 'roteirizado' },
         custoUsd: 0,
       };

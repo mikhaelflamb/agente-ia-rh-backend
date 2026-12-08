@@ -1,12 +1,21 @@
 import { passaAprovada } from '../busca.js';
 import type { Camada } from '../contexto.js';
-import { CONTINUACAO, ehCasoEspecifico, mencionaTema } from '../conversa.js';
+import {
+  CONTINUACAO,
+  ehAssuntoSemConteudo,
+  ehCasoEspecifico,
+  ehListaBeneficios,
+  ehPerguntaComposta,
+  mencionaTema,
+} from '../conversa.js';
 import { mensagens } from '../mensagens.js';
 
 // Camada 6: respostas aprovadas, pela similaridade do buscador configurado (TF-IDF ou embeddings, ver rag/buscador.ts).
 export const camada6Aprovadas: Camada = async (contexto) => {
   const { perfil, sessao, ranking, semNome, texto, limiares } = contexto;
   if (!perfil.cadastrado) return null;
+  // Lista de benefícios (resolvida sem busca) e assunto de Pessoas sem conteúdo na base: nunca resposta pronta
+  if (ehListaBeneficios(texto) || ehAssuntoSemConteudo(texto)) return null;
 
   const melhor = (await ranking())[0];
   if (!melhor || !passaAprovada(melhor, limiares)) return null;
@@ -32,7 +41,8 @@ export const camada6Aprovadas: Camada = async (contexto) => {
 
   // Continuação ou caso concreto da pessoa: a camada 7 aplica a regra em vez da resposta pronta.
   // Mensagem que depende da conversa ("e quanto custa isso?") nunca recebe resposta pronta, mesmo com score alto.
-  if (contexto.rankingComContexto || ehCasoEspecifico(texto) || CONTINUACAO.test(texto)) {
+  // Pergunta com mais de um tema ou que pede conta ("somado", "diferença") também vai para a camada 7.
+  if (contexto.rankingComContexto || ehCasoEspecifico(texto) || CONTINUACAO.test(texto) || ehPerguntaComposta(texto)) {
     contexto.principal = melhor.item;
     return null;
   }

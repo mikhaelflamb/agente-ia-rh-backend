@@ -29,12 +29,10 @@ export interface Sessao {
   ultimoUso: Date;
   /** Já pediu a confirmação de identidade */
   confirmacaoPedida: boolean;
-  /** Dúvida enviada antes da identificação, respondida logo depois dela */
-  perguntaPendente?: string;
+  /** Dúvidas enviadas antes da identificação (até 3, em ordem); a mais recente é respondida logo depois dela */
+  perguntasPendentes: string[];
   /** Respostas do atendente durante o transbordo */
   mensagensAtendente: MensagemAtendente[];
-  /** Já avisou que a mensagem foi encaminhada (ou o atendente já respondeu) neste transbordo */
-  avisoEncaminhamentoDado?: boolean;
   /** Tema e itens da última resposta resolvida nas camadas 6 ou 7, para entender continuações */
   ultimaResposta?: { tema: string; itensUsados: ItemBase[]; confianca: number };
 }
@@ -73,6 +71,7 @@ export function obterOuCriarSessao(perfilId: string, sessaoId?: string): Sessao 
     criadaEm: agora,
     ultimoUso: agora,
     confirmacaoPedida: false,
+    perguntasPendentes: [],
     mensagensAtendente: [],
   };
   sessoes.set(nova.id, nova);

@@ -1,4 +1,5 @@
-// Gasto diário com o Claude, em memória. O dia vira à meia-noite de Brasília.
+// Gasto diário com o Claude, em memória (fonte da verdade) e salvo pelo estado-runtime a cada mudança.
+// O dia vira à meia-noite de Brasília.
 
 const formatoDia = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Sao_Paulo',
@@ -12,9 +13,17 @@ export function diaEmSaoPaulo(data: Date): string {
   return formatoDia.format(data);
 }
 
+/** Gasto salvo: o dia ("AAAA-MM-DD" em São Paulo) e o valor */
+export interface GastoDoDia {
+  dia: string;
+  gastoUsd: number;
+}
+
 export class OrcamentoDiario {
   private dia: string;
   private gasto = 0;
+  /** Avisado a cada mudança do gasto (o estado-runtime grava o snapshot) */
+  aoMudar?: () => void;
 
   constructor(
     readonly limiteUsd: number,
@@ -28,6 +37,7 @@ export class OrcamentoDiario {
     if (hoje !== this.dia) {
       this.dia = hoje;
       this.gasto = 0;
+      this.aoMudar?.();
     }
   }
 
@@ -43,10 +53,25 @@ export class OrcamentoDiario {
   /** Zera o gasto do dia (usado nos testes) */
   zerar() {
     this.gasto = 0;
+    this.aoMudar?.();
   }
 
   somar(usd: number) {
     this.virarDia();
     this.gasto += usd;
+    this.aoMudar?.();
+  }
+
+  exportar(): GastoDoDia {
+    this.virarDia();
+    return { dia: this.dia, gastoUsd: this.gasto };
+  }
+
+  /** Restaura o gasto salvo; se for de outro dia (fuso de São Paulo), descarta. Devolve se restaurou. */
+  restaurar(salvo: GastoDoDia): boolean {
+    this.virarDia();
+    if (salvo.dia !== this.dia) return false;
+    this.gasto = salvo.gastoUsd;
+    return true;
   }
 }

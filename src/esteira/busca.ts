@@ -1,5 +1,6 @@
 import { itens as todosItens } from '../data/carregar.js';
 import type { ItemBase } from '../dominio/tipos.js';
+import { env } from '../env.js';
 import type { Limiares } from '../rag/buscador.js';
 import { tokenizar } from './normalizar.js';
 
@@ -26,6 +27,19 @@ export function passaAprovada(resultado: ItemRelevante | undefined, limiares: Li
 export function passaGerada(resultado: ItemRelevante | undefined, limiares: Limiares): boolean {
   if (!resultado) return false;
   return resultado.relevante ?? resultado.similaridade >= limiares.gerada;
+}
+
+/** Trechos que sempre vão para o Claude (quando relevantes), antes do corte pela margem */
+export const MIN_TRECHOS = 3;
+
+/**
+ * Corte dos trechos da camada 7: os 3 primeiros e, depois deles, os que ficam a até MARGEM_TRECHOS do 1º lugar,
+ * até MAX_TRECHOS. Substitui o corte fixo nos 3 primeiros, que deixava de fora itens quase empatados.
+ */
+export function dentroDaMargem(posicao: number, score: number, primeiro: number): boolean {
+  if (posicao < MIN_TRECHOS) return true;
+  // Tolerância para o arredondamento (0,992 - 0,05 = 0,942 precisa entrar)
+  return posicao < env.MAX_TRECHOS && score >= primeiro - env.MARGEM_TRECHOS - 1e-9;
 }
 
 type Vetor = Map<string, number>;

@@ -29,14 +29,13 @@ export const mensagens = {
     'Por segurança, o atendimento por este canal foi bloqueado depois de 3 tentativas sem sucesso. Procure o Departamento Pessoal para liberar o acesso.',
 
   // Camada 3
-  encaminhadoAtendente:
-    'Sua mensagem foi encaminhada para o atendente, que vai responder por aqui. Para voltar a falar comigo, escreva "encerrar atendimento".',
   encerradoPeloAtendente: 'O atendimento foi encerrado. Se precisar, é só escrever sua dúvida.',
   atendimentoEncerrado: (nome: string) =>
     `Atendimento com a equipe encerrado, ${nome}. Se tiver outra dúvida, é só escrever.`,
 
   // Camada 4
   saudacao: (nome: string) => `Olá, ${nome}! Em que posso ajudar hoje?`,
+  cortesia: (nome: string) => `Tudo ótimo, ${nome}! Em que posso ajudar?`,
   agradecimento: (nome: string) => `Por nada, ${nome}! Se precisar de mais alguma coisa, é só chamar.`,
   transbordo: (nome: string) =>
     `Certo, ${nome}. Vou chamar uma pessoa da equipe de Pessoas para continuar com você. O atendimento humano funciona ${HORARIO_ATENDIMENTO}.`,
@@ -44,7 +43,7 @@ export const mensagens = {
   convidarDuvida: (nome?: string) => (nome ? `Claro, ${nome}! Pode mandar a sua dúvida.` : 'Pode mandar a sua dúvida.'),
   ciente: 'Que bom! Se precisar de mais alguma coisa, é só escrever.',
   dadoPessoal: (nome?: string) =>
-    comNome(nome, 'por enquanto eu não consigo acessar os seus dados individuais, como salário, holerite, saldo de férias ou banco de horas. Você pode consultar o seu holerite no portal do RM ou falar com o Departamento Pessoal.'),
+    comNome(nome, 'por enquanto eu não consigo acessar os seus dados individuais, como salário, holerite, saldo de férias, banco de horas, horário, local de trabalho ou escala. Você pode consultar o seu holerite no portal do RM ou falar com o seu gestor ou com o Departamento Pessoal.'),
 
   // Camada 5
   recusaConduta:
@@ -57,7 +56,6 @@ export const mensagens = {
   // Camada 6
   aberturas: [
     (nome: string) => `Claro, ${nome}!`,
-    (nome: string) => `Boa pergunta, ${nome}.`,
     (nome: string) => `${nome}, aqui vai a informação:`,
   ],
   itemSensivel: (nome?: string) =>
@@ -66,10 +64,17 @@ export const mensagens = {
   // Camada 7
   aberturaGerada: (nome?: string) =>
     comNome(nome, 'não achei uma resposta exata para a sua pergunta, mas estas informações devem ajudar:'),
+  aberturaBeneficios: (nome?: string) => comNome(nome, 'na base eu tenho informações sobre estes benefícios para você:'),
+  fechamentoBeneficios: 'A lista completa dos seus benefícios é confirmada com o Departamento Pessoal.',
+  // Só quando o Claude devolve confiança abaixo de CONFIANCA_OFERTA_ATENDENTE (resposta completa não leva a oferta)
+  ofertaAtendente: 'Se quiser, escreva "atendente" que eu chamo uma pessoa para falar com você.',
+  // Dúvidas guardadas antes da confirmação, além da respondida
+  outrasDuvidas: (temas: string[]) =>
+    `Você também perguntou sobre ${temas.length > 1 ? `${temas.slice(0, -1).join(', ')} e ${temas.at(-1)}` : temas[0]}. Quer que eu responda?`,
 
   // Camada 8
-  semCerteza: (nome?: string) =>
-    comNome(nome, `ainda não tenho uma resposta segura para essa pergunta. Anotei a dúvida para a equipe de Pessoas. Se quiser, escreva "atendente" que eu chamo uma pessoa para falar com você.`),
+  semInformacao: (nome?: string) =>
+    comNome(nome, `ainda não tenho essa informação. Anotei a sua dúvida para a equipe de Pessoas. Se quiser, escreva "atendente" que eu chamo uma pessoa para falar com você.`),
   naoEntendi: (nome?: string) =>
     comNome(nome, 'não entendi bem a sua dúvida. Pode escrever com mais detalhes, por exemplo: "como funciona o vale alimentação nas férias?"'),
   transbordoAutomatico: (nome?: string) =>
