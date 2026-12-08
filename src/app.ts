@@ -1,16 +1,16 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
-import type { ArmazenamentoEstado } from './armazenamento/armazenamento.js';
-import { ArmazenamentoArquivo } from './armazenamento/arquivo.js';
-import { EstadoRuntime } from './armazenamento/estado-runtime.js';
+import type { ArmazenamentoEstado } from './storage/storage.js';
+import { ArmazenamentoArquivo } from './storage/file-storage.js';
+import { EstadoRuntime } from './storage/runtime-state.js';
 import { env } from './env.js';
-import { registrarTratamentoDeErros } from './erros.js';
+import { registrarTratamentoDeErros } from './errors.js';
 import { findLegacyEnvVars } from './legacy-env.js';
-import { orcamentoDiario, type GeradorResposta } from './esteira/gerador.js';
-import { definirBuscador, definirGerador } from './esteira/pipeline.js';
-import { criarBuscador, type Buscador } from './rag/buscador.js';
+import { orcamentoDiario, type GeradorResposta } from './pipeline/generator.js';
+import { definirBuscador, definirGerador } from './pipeline/pipeline.js';
+import { criarBuscador, type Buscador } from './rag/retriever.js';
 import { healthRoutes } from './routes/health.js';
-import { baseRoutes } from './routes/base.js';
+import { baseRoutes } from './routes/knowledge-base.js';
 import { chatRoutes } from './routes/chat.js';
 
 interface OpcoesApp {

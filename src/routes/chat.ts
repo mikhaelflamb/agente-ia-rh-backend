@@ -1,13 +1,13 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { buscarPerfil } from '../data/carregar.js';
-import { ErroHttp, validar } from '../erros.js';
-import { desbloquearPerfil } from '../esteira/controle-perfil.js';
-import { mensagens } from '../esteira/mensagens.js';
-import { MENSAGEM_OMITIDA, PerfilNaoEncontrado, processarMensagem, type SaidaChat } from '../esteira/pipeline.js';
-import { listarAlertas, listarLacunas } from '../esteira/registros.js';
-import { apagarSessao, obterSessao } from '../esteira/sessoes.js';
-import { mascararDadosPessoais } from '../seguranca/mascarar.js';
+import { buscarPerfil } from '../data/loader.js';
+import { ErroHttp, validar } from '../errors.js';
+import { desbloquearPerfil } from '../pipeline/employee-control.js';
+import { mensagens } from '../pipeline/messages.js';
+import { MENSAGEM_OMITIDA, PerfilNaoEncontrado, processarMensagem, type SaidaChat } from '../pipeline/pipeline.js';
+import { listarAlertas, listarLacunas } from '../pipeline/records.js';
+import { apagarSessao, obterSessao } from '../pipeline/sessions.js';
+import { mascararDadosPessoais } from '../security/mask.js';
 
 const entradaChat = z.object({
   perfilId: z.string().min(1),

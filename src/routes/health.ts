@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { env } from '../env.js';
-import { orcamentoDiario } from '../esteira/gerador.js';
+import { orcamentoDiario } from '../pipeline/generator.js';
 
 // Rota de verificação de saúde da API
 export const healthRoutes: FastifyPluginAsync = async (app) => {

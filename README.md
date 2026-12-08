@@ -78,7 +78,7 @@ Cada mensagem do chat gera uma linha de log com o perfil, a camada, o custo e a 
 
 ```powershell
 npm test                 # todos os testes, um por linha, com o resumo no final (sai com código 1 se algo falhar)
-npm run test:rotas       # só os testes de integração das rotas (test/rotas)
+npm run test:rotas       # só os testes de integração das rotas (test/routes)
 npm run test:cobertura   # cobertura: tabela no terminal e relatório HTML em coverage/index.html
 npm run test:rag         # testes do buscador por embeddings com o modelo real (baixa o modelo na 1ª vez)
 npm run avaliar:busca    # avaliação da busca (hit@1, hit@3, perguntas sem resposta); use RETRIEVER=embeddings para comparar
@@ -86,30 +86,30 @@ npm run avaliar:busca    # avaliação da busca (hit@1, hit@3, perguntas sem res
 npm run avaliar:ponta-a-ponta  # pipeline completo com o Claude real em 35 perguntas; mostra o custo (centavos) e pede confirmação
 ```
 
-- `npm test` sempre usa `RETRIEVER=tfidf` (rápido e sem download). O buscador por embeddings tem um teste com embeddings falsos em `test/buscador.test.ts` e o teste com o modelo real em `test/rag/`, só em `npm run test:rag`.
+- `npm test` sempre usa `RETRIEVER=tfidf` (rápido e sem download). O buscador por embeddings tem um teste com embeddings falsos em `test/retriever.test.ts` e o teste com o modelo real em `test/rag/`, só em `npm run test:rag`.
 - Os testes de rota usam `buildApp()` e `app.inject()` do Fastify: não sobem servidor, não abrem porta e não acessam a rede.
-- `test/helpers/app.ts` cria um app por arquivo, zera sessões, alertas, lacunas e o orçamento diário antes de cada teste e identifica perfis com a confirmação lida de `src/data/perfis.json`.
-- O `vitest.config.ts` força `ANTHROPIC_API_KEY` vazia, então a camada 7 roda no modo roteirizado. `test/rotas/chat-claude.test.ts` injeta um `GeradorClaude` com o cliente da Anthropic mockado para cobrir o modo `claude`.
-- Há um arquivo por rota em `test/rotas/`, com a lista dos casos cobertos no topo. A meta de cobertura é 80% das linhas de `src/`; abaixo disso, `test:cobertura` falha.
+- `test/helpers/app.ts` cria um app por arquivo, zera sessões, alertas, lacunas e o orçamento diário antes de cada teste e identifica perfis com a confirmação lida de `src/data/employees.json`.
+- O `vitest.config.ts` força `ANTHROPIC_API_KEY` vazia, então a camada 7 roda no modo roteirizado. `test/routes/chat-claude.test.ts` injeta um `GeradorClaude` com o cliente da Anthropic mockado para cobrir o modo `claude`.
+- Há um arquivo por rota em `test/routes/`, com a lista dos casos cobertos no topo. A meta de cobertura é 80% das linhas de `src/`; abaixo disso, `test:cobertura` falha.
 
 ## Mapa da esteira
 
-Cada mensagem passa pelas camadas em ordem. A primeira que resolver responde e as seguintes são puladas. A orquestração fica em `src/esteira/pipeline.ts`. Antes da esteira, o perfil bloqueado (ver camada 2) recebe só a mensagem de bloqueio, sem passar por nenhuma outra camada.
+Cada mensagem passa pelas camadas em ordem. A primeira que resolver responde e as seguintes são puladas. A orquestração fica em `src/pipeline/pipeline.ts`. Antes da esteira, o perfil bloqueado (ver camada 2) recebe só a mensagem de bloqueio, sem passar por nenhuma outra camada.
 
-**Regra central:** o `src/data/base.json` é a única fonte de respostas do agente. A camada 6 devolve o texto aprovado; a camada 7 só gera com trechos da base liberados para o perfil e descarta respostas que não citam esses trechos. Fora da base, o bot usa só os textos fixos de `mensagens.ts`.
+**Regra central:** o `src/data/base.json` é a única fonte de respostas do agente. A camada 6 devolve o texto aprovado; a camada 7 só gera com trechos da base liberados para o perfil e descarta respostas que não citam esses trechos. Fora da base, o bot usa só os textos fixos de `messages.ts`.
 
 | Camada | O que faz | Arquivo |
 | --- | --- | --- |
-| 1. Recepção e controle | Recusa mensagem vazia, com mais de 500 caracteres ou acima de `LIMITE_POR_MINUTO` (padrão 20) por minuto. O limite vale para o perfil, em qualquer sessão, e só conta mensagens da esteira do bot. Com o atendente ativo, a camada 1 não responde | `src/esteira/camadas/camada1-controle.ts` |
-| 2. Identificação | Bloqueia número não cadastrado; pede data de nascimento e 3 primeiros dígitos do CPF. Mensagem sem cara de confirmação (sem data nem 3 dígitos) não conta tentativa: vira dúvida pendente e o bot pede os dados de novo. Ficam até 3 dúvidas pendentes, em ordem; depois da confirmação, a mais recente é respondida e as outras são lembradas no mesmo balão ("Você também perguntou sobre…"). As confirmações erradas se acumulam **por perfil** (no produto, por telefone): na 3ª, o perfil fica bloqueado por `BLOQUEIO_MINUTOS` em todas as sessões; abrir sessão nova ou reiniciar a conversa não libera. O registro fica em `src/esteira/controle-perfil.ts` | `src/esteira/camadas/camada2-identificacao.ts` |
-| 3. Atendimento humano ativo | Com atendente na conversa, só encaminha; "encerrar atendimento" volta ao bot. Ofensa, assédio e burla geram alerta ao RH (`alerta: true`), mas a mensagem segue para o atendente | `src/esteira/camadas/camada3-atendente.ts` |
-| 4. Comandos e mensagens padrão | Saudação, agradecimento, frases de condução ("tenho outra dúvida", "ok"), pedido de atendente (transbordo), "sair" e pedido de dado pessoal (salário, holerite, saldo de férias, banco de horas, descontos do mês), que recebe a orientação de consultar o portal do RM ou o DP. Se a base tem resposta aprovada para a pergunta, ela vence o dado pessoal | `src/esteira/camadas/camada4-comandos.ts` |
-| 5. Filtro de segurança | Ofensas e assédio (alerta de conduta), tentativas de burla (alerta de burla) e assuntos fora de escopo (esportes, entretenimento, notícias, clima, política, receitas), que recebem recusa educada sem lacuna. Listas em `src/esteira/listas-seguranca.ts` | `src/esteira/camadas/camada5-seguranca.ts` |
-| 6. Respostas aprovadas | Busca a resposta aprovada mais parecida entre os itens liberados para o perfil. Item sensível faz transbordo. Pergunta com dados do próprio colaborador (datas, números, "eu entrei") ou que continua a conversa passa para a camada 7, para a regra ser aplicada ao caso | `src/esteira/camadas/camada6-aprovadas.ts` |
-| 7. Resposta gerada | Claude (ou roteirizado) a partir dos itens mais próximos. Entende continuações ("como falei", "nesse caso") pela pergunta e pelo tema anteriores. Sem item relevante, não chama o Claude. Confiança abaixo de 0.5 ou resposta sem trecho da base seguem para a 8. Condução, fora de escopo e dado pessoal reconhecidos pelo Claude recebem o texto fixo | `src/esteira/camadas/camada7-gerada.ts` |
-| 8. Sem certeza | Registra a lacuna e oferece atendente; na segunda vez seguida, faz transbordo. Mensagem com menos de 3 palavras significativas só pede mais detalhes | `src/esteira/camadas/camada8-sem-certeza.ts` |
+| 1. Recepção e controle | Recusa mensagem vazia, com mais de 500 caracteres ou acima de `LIMITE_POR_MINUTO` (padrão 20) por minuto. O limite vale para o perfil, em qualquer sessão, e só conta mensagens da esteira do bot. Com o atendente ativo, a camada 1 não responde | `src/pipeline/layers/layer1-control.ts` |
+| 2. Identificação | Bloqueia número não cadastrado; pede data de nascimento e 3 primeiros dígitos do CPF. Mensagem sem cara de confirmação (sem data nem 3 dígitos) não conta tentativa: vira dúvida pendente e o bot pede os dados de novo. Ficam até 3 dúvidas pendentes, em ordem; depois da confirmação, a mais recente é respondida e as outras são lembradas no mesmo balão ("Você também perguntou sobre…"). As confirmações erradas se acumulam **por perfil** (no produto, por telefone): na 3ª, o perfil fica bloqueado por `BLOQUEIO_MINUTOS` em todas as sessões; abrir sessão nova ou reiniciar a conversa não libera. O registro fica em `src/pipeline/employee-control.ts` | `src/pipeline/layers/layer2-identification.ts` |
+| 3. Atendimento humano ativo | Com atendente na conversa, só encaminha; "encerrar atendimento" volta ao bot. Ofensa, assédio e burla geram alerta ao RH (`alerta: true`), mas a mensagem segue para o atendente | `src/pipeline/layers/layer3-human-agent.ts` |
+| 4. Comandos e mensagens padrão | Saudação, agradecimento, frases de condução ("tenho outra dúvida", "ok"), pedido de atendente (transbordo), "sair" e pedido de dado pessoal (salário, holerite, saldo de férias, banco de horas, descontos do mês), que recebe a orientação de consultar o portal do RM ou o DP. Se a base tem resposta aprovada para a pergunta, ela vence o dado pessoal | `src/pipeline/layers/layer4-commands.ts` |
+| 5. Filtro de segurança | Ofensas e assédio (alerta de conduta), tentativas de burla (alerta de burla) e assuntos fora de escopo (esportes, entretenimento, notícias, clima, política, receitas), que recebem recusa educada sem lacuna. Listas em `src/pipeline/safety-lists.ts` | `src/pipeline/layers/layer5-safety.ts` |
+| 6. Respostas aprovadas | Busca a resposta aprovada mais parecida entre os itens liberados para o perfil. Item sensível faz transbordo. Pergunta com dados do próprio colaborador (datas, números, "eu entrei") ou que continua a conversa passa para a camada 7, para a regra ser aplicada ao caso | `src/pipeline/layers/layer6-approved.ts` |
+| 7. Resposta gerada | Claude (ou roteirizado) a partir dos itens mais próximos. Entende continuações ("como falei", "nesse caso") pela pergunta e pelo tema anteriores. Sem item relevante, não chama o Claude. Confiança abaixo de 0.5 ou resposta sem trecho da base seguem para a 8. Condução, fora de escopo e dado pessoal reconhecidos pelo Claude recebem o texto fixo | `src/pipeline/layers/layer7-generated.ts` |
+| 8. Sem certeza | Registra a lacuna e oferece atendente; na segunda vez seguida, faz transbordo. Mensagem com menos de 3 palavras significativas só pede mais detalhes | `src/pipeline/layers/layer8-uncertain.ts` |
 
-Arquivos de apoio: `src/rag/` (buscadores, embeddings e índice), `controle-perfil.ts` (bloqueio e limite por perfil), `conversa.ts` (sinais de continuação e caso específico), `busca.ts` (similaridade), `gerador.ts` e `gerador-claude.ts` (camada 7), `prompt-sistema.ts`, `orcamento.ts`, `sessoes.ts`, `registros.ts` (alertas e lacunas), `normalizar.ts` e `mensagens.ts`.
+Arquivos de apoio: `src/rag/` (buscadores, embeddings e índice), `employee-control.ts` (bloqueio e limite por perfil), `conversation.ts` (sinais de continuação e caso específico), `search.ts` (similaridade), `generator.ts` e `claude-generator.ts` (camada 7), `system-prompt.ts`, `budget.ts`, `sessions.ts`, `records.ts` (alertas e lacunas), `normalize.ts` e `messages.ts`.
 
 ## Endpoints
 
@@ -203,8 +203,8 @@ A chamada usa o LangChain.js: `ChatAnthropic` com `withStructuredOutput` (schema
 
 ### Memória da conversa e reescrita da pergunta
 
-- **Memória** (`src/rag/memoria.ts`): um `InMemoryChatMessageHistory` por sessão, só com trocas de conteúdo das camadas 6 a 8. Mensagens de identificação (data e dígitos do CPF), comandos, alertas, mensagens do atendente, condução, fora de escopo e dado pessoal nunca entram; a dúvida enviada antes da identificação entra no lugar da mensagem de confirmação. A janela guarda as últimas 6 trocas; as mais antigas viram um resumo curto feito pelo Claude (com chave) ou são descartadas (sem chave).
-- **Reescrita** (`src/rag/reescrita.ts`): quando a mensagem é continuação ("como falei", "nesse caso", "e quanto", "isso"…) ou tem pronome sem tema próprio, o Claude transforma memória + mensagem numa pergunta completa ("Como falei, entrei dia 10. Quanto recebo?" vira "Fui admitido no dia 10, quanto recebo de vale alimentação no primeiro mês?"), com `max_tokens` 80. A busca usa a pergunta reescrita, e a camada 7 a recebe junto com a original. Reescrita que não alcança o limiar de geração é descartada. Sem chave, a esteira usa a concatenação (pergunta anterior + atual).
+- **Memória** (`src/rag/memory.ts`): um `InMemoryChatMessageHistory` por sessão, só com trocas de conteúdo das camadas 6 a 8. Mensagens de identificação (data e dígitos do CPF), comandos, alertas, mensagens do atendente, condução, fora de escopo e dado pessoal nunca entram; a dúvida enviada antes da identificação entra no lugar da mensagem de confirmação. A janela guarda as últimas 6 trocas; as mais antigas viram um resumo curto feito pelo Claude (com chave) ou são descartadas (sem chave).
+- **Reescrita** (`src/rag/rewrite.ts`): quando a mensagem é continuação ("como falei", "nesse caso", "e quanto", "isso"…) ou tem pronome sem tema próprio, o Claude transforma memória + mensagem numa pergunta completa ("Como falei, entrei dia 10. Quanto recebo?" vira "Fui admitido no dia 10, quanto recebo de vale alimentação no primeiro mês?"), com `max_tokens` 80. A busca usa a pergunta reescrita, e a camada 7 a recebe junto com a original. Reescrita que não alcança o limiar de geração é descartada. Sem chave, a esteira usa a concatenação (pergunta anterior + atual).
 - O `claude-haiku-5-5` não aceita `temperature` ("temperature is deprecated for this model"), por isso a reescrita não usa temperatura 0. Avaliação em `docs/avaliacao/reescrita-continuacoes.md` (`npm run avaliar:busca -- --categoria continuacao --reescrita`, precisa de chave).
 
 ### Ligar e desligar
@@ -226,11 +226,11 @@ A chave nunca aparece em log, resposta ou erro, e o `.env` está no `.gitignore`
 
 ## Busca (TF-IDF, embeddings ou híbrida)
 
-As camadas 4 a 8 usam a busca configurada em `RETRIEVER`, pela interface `Buscador` de `src/rag/buscador.ts`. Todas as implementações aplicam o filtro de perfil **antes** de buscar, então nunca devolvem item de outro público.
+As camadas 4 a 8 usam a busca configurada em `RETRIEVER`, pela interface `Buscador` de `src/rag/retriever.ts`. Todas as implementações aplicam o filtro de perfil **antes** de buscar, então nunca devolvem item de outro público.
 
 | `RETRIEVER` | Como funciona | Limiares |
 | --- | --- | --- |
-| `tfidf` | `BuscadorTfidf`: TF-IDF com cosseno sobre a pergunta principal e as variações (`src/esteira/busca.ts`) | `LIMIAR_APROVADA` e `LIMIAR_GERADA` |
+| `tfidf` | `BuscadorTfidf`: TF-IDF com cosseno sobre a pergunta principal e as variações (`src/pipeline/search.ts`) | `LIMIAR_APROVADA` e `LIMIAR_GERADA` |
 | `embeddings` | `BuscadorEmbeddings`: LangChain.js com `HuggingFaceTransformersEmbeddings` (modelo local, formato e5 com `query: ` e `passage: `) num `MemoryVectorStore`. Cada item vira um documento para a pergunta principal e um por variação (a resposta aprovada fica fora do índice); o resultado fica com o melhor score de cada item | `LIMIAR_APROVADA_EMB` e `LIMIAR_GERADA_EMB` |
 | `hibrido` (padrão) | `BuscadorHibrido`: roda os dois e combina os rankings por Reciprocal Rank Fusion (k=60). Camada 6 só quando o TF-IDF passa de `LIMIAR_APROVADA` e o 1º dele é também o 1º dos embeddings; camada 7 recebe os 3 primeiros da fusão e os seguintes a até `MARGEM_TRECHOS` do 1º (até `MAX_TRECHOS`), e o Claude escolhe; camada 8 sem Claude só quando os dois ficam abaixo dos próprios limiares de geração | Os dos dois buscadores |
 
@@ -246,15 +246,15 @@ Instalação: o `.npmrc` usa `legacy-peer-deps`. O `@langchain/community` declar
 
 Todos os arquivos são validados ao subir; se algo estiver fora do formato, a API não sobe e indica o arquivo e o campo com problema. Depois de editar, reinicie a API.
 
-- **`src/data/base.json`:** perguntas e respostas aprovadas. Cada item tem `id` único, `tema` (igual ao nome em `temas.json`), `perguntaPrincipal`, `variacoes` (como o colaborador escreveria no WhatsApp; ajudam muito a busca), `respostaAprovada`, `publico` (contratos, níveis, áreas e unidades que podem receber o item; campo ausente vale para todos), `sensivel` (`true` faz transbordo em vez de responder), `responsavelRevisao`, `revisadoEm` e `observacao` opcional.
-- **`src/data/perfis.json`:** perfis de demonstração. Mantenha sempre `"ficticio": true` e nunca use dados reais.
-- **`src/data/temas.json`:** ordem e situação dos temas (`piloto`, `a-preencher` ou `aguarda-definicoes`). Os temas com conteúdo têm `termos` (sem acento, minúsculas: "vale", "ticket", "plano", "convenio"…). A camada 6 só dá resposta pronta quando a pergunta cita um termo do tema do item, e a regra de dado pessoal só cede à base quando a pergunta cita um termo de algum tema. Ao incluir um tema novo na base, cadastre os termos dele.
-- **`src/esteira/mensagens.ts`:** todos os textos fixos do bot. Quando o RH enviar o documento de tom de voz, a troca é feita só neste arquivo.
+- **`src/data/base.json`:** perguntas e respostas aprovadas. Cada item tem `id` único, `tema` (igual ao nome em `topics.json`), `perguntaPrincipal`, `variacoes` (como o colaborador escreveria no WhatsApp; ajudam muito a busca), `respostaAprovada`, `publico` (contratos, níveis, áreas e unidades que podem receber o item; campo ausente vale para todos), `sensivel` (`true` faz transbordo em vez de responder), `responsavelRevisao`, `revisadoEm` e `observacao` opcional.
+- **`src/data/employees.json`:** perfis de demonstração. Mantenha sempre `"ficticio": true` e nunca use dados reais.
+- **`src/data/topics.json`:** ordem e situação dos temas (`piloto`, `a-preencher` ou `aguarda-definicoes`). Os temas com conteúdo têm `termos` (sem acento, minúsculas: "vale", "ticket", "plano", "convenio"…). A camada 6 só dá resposta pronta quando a pergunta cita um termo do tema do item, e a regra de dado pessoal só cede à base quando a pergunta cita um termo de algum tema. Ao incluir um tema novo na base, cadastre os termos dele.
+- **`src/pipeline/messages.ts`:** todos os textos fixos do bot. Quando o RH enviar o documento de tom de voz, a troca é feita só neste arquivo.
 
 ## Limitações conhecidas
 
 - **Similaridade lexical (padrão):** a busca TF-IDF compara palavras. Sinônimos e paráfrases sem palavras em comum não são reconhecidos; em produção, isso seria feito com embeddings semânticos. Por isso, boas `variacoes` na base fazem diferença.
 - **Sessões em memória:** sessões, alertas, lacunas e o gasto do dia somem ao reiniciar a API. As sessões também expiram após 2 horas sem uso.
-- **Identificação simulada:** a confirmação compara com os dados fictícios de `perfis.json`. Não há consulta ao cadastro real nem verificação do número de telefone.
+- **Identificação simulada:** a confirmação compara com os dados fictícios de `employees.json`. Não há consulta ao cadastro real nem verificação do número de telefone.
 - **Atendimento humano simulado:** o transbordo só muda o estado da sessão; nenhuma pessoa recebe a mensagem.
 - **Um único processo:** o bloqueio por perfil, os limites por minuto e o orçamento diário valem por processo e somem ao reiniciar a API.
