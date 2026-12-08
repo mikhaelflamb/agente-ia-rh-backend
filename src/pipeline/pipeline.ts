@@ -1,8 +1,8 @@
 import { buscarPerfil, itens as todosItens } from '../data/loader.js';
 import type { Perfil } from '../domain/types.js';
-import { BuscadorTfidf, type Buscador } from '../rag/retriever.js';
-import { ehTrocaDeConteudo, memoriaDa } from '../rag/memory.js';
-import { precisaReescrever, reescreverPergunta } from '../rag/rewrite.js';
+import { TfidfRetriever, type Retriever } from '../rag/retriever.js';
+import { isContentTurn, memoryFor } from '../rag/memory.js';
+import { needsRewrite, rewriteQuestion } from '../rag/rewrite.js';
 import { passaGerada, type ItemRelevante } from './search.js';
 import { camada1Controle } from './layers/layer1-control.js';
 import { camada2Identificacao } from './layers/layer2-identification.js';
@@ -67,14 +67,14 @@ export const MENSAGEM_OMITIDA = '(dados de identificação omitidos)';
 let gerador: GeradorResposta = criarGerador();
 
 // Busca da esteira (RETRIEVER); o app troca pelo buscador configurado ao subir
-let buscador: Buscador = new BuscadorTfidf();
+let buscador: Retriever = new TfidfRetriever();
 
 /** Troca o buscador das camadas 4 a 8 (TF-IDF ou embeddings) */
-export function definirBuscador(novo: Buscador) {
+export function definirBuscador(novo: Retriever) {
   buscador = novo;
 }
 
-export function buscadorAtual(): Buscador {
+export function buscadorAtual(): Retriever {
   return buscador;
 }
 
@@ -85,8 +85,13 @@ export function definirGerador(novo?: GeradorResposta) {
 
 /** Todos os itens liberados para o perfil, ordenados pelo buscador configurado */
 async function buscarItens(texto: string, perfil: Perfil): Promise<ItemRelevante[]> {
-  const resultados = await buscador.buscar(texto, perfil, todosItens.length);
-  return resultados.map(({ item, score, aprovado, relevante }) => ({ item, similaridade: score, aprovado, relevante }));
+  const resultados = await buscador.search(texto, perfil, todosItens.length);
+  return resultados.map(({ item, score, approved, relevant }) => ({
+    item,
+    similaridade: score,
+    aprovado: approved,
+    relevante: relevant,
+  }));
 }
 
 interface Rodada {
@@ -123,7 +128,7 @@ async function rodarCamadas(
   }
 
   let ranking: Promise<ItemRelevante[]> | undefined;
-  const { limiares } = buscador;
+  const limiares = buscador.thresholds;
   const contexto: Contexto = {
     perfil,
     sessao,
@@ -134,7 +139,7 @@ async function rodarCamadas(
     gerador,
     ranking: () => (ranking ??= buscarComContexto()),
     limiares,
-    memoria: memoriaDa(sessao.id),
+    memoria: memoryFor(sessao.id),
     rankingComContexto: false,
     custoLlmUsd: 0,
     chamadas: [],
@@ -146,18 +151,18 @@ async function rodarCamadas(
     const diretoTemTema = passaGerada(direto[0], limiares);
 
     // Continuação, com chave: o Claude reescreve a pergunta a partir da memória e a busca usa a reescrita
-    if (precisaReescrever(contexto.texto, diretoTemTema)) {
+    if (needsRewrite(contexto.texto, diretoTemTema)) {
       const { memoria } = contexto;
-      const reescrita = await reescreverPergunta(gerador, mensagem, await memoria.trocas(), memoria.resumo);
+      const reescrita = await rewriteQuestion(gerador, mensagem, await memoria.turns(), memoria.summary);
       if (reescrita) {
-        contexto.custoLlmUsd += reescrita.custoUsd;
-        contexto.chamadas.push({ tipo: 'reescrita', custoUsd: reescrita.custoUsd });
+        contexto.custoLlmUsd += reescrita.costUsd;
+        contexto.chamadas.push({ tipo: 'reescrita', custoUsd: reescrita.costUsd });
       }
-      if (reescrita?.pergunta) {
-        const comReescrita = await buscarItens(reescrita.pergunta, perfil);
+      if (reescrita?.question) {
+        const comReescrita = await buscarItens(reescrita.question, perfil);
         // Reescrita que não acha nada na base não substitui a busca: segue o caminho sem reescrita
         if (passaGerada(comReescrita[0], limiares)) {
-          contexto.perguntaReescrita = reescrita.pergunta;
+          contexto.perguntaReescrita = reescrita.question;
           contexto.rankingComContexto = true;
           return comReescrita;
         }
@@ -206,7 +211,7 @@ const PALAVRAS_SEM_TEMA = 5;
 /** Tema do item mais próximo da dúvida (quando relevante) ou, sem ele, as primeiras palavras dela */
 async function temaDaDuvida(duvida: string, perfil: Perfil): Promise<string> {
   const [primeiro] = await buscarItens(duvida, perfil);
-  if (passaGerada(primeiro, buscador.limiares)) return primeiro.item.tema;
+  if (passaGerada(primeiro, buscador.thresholds)) return primeiro.item.tema;
   const palavras = duvida.replace(/[?!.]+$/, '').trim().split(/\s+/);
   const inicio = palavras.slice(0, PALAVRAS_SEM_TEMA).join(' ');
   return `"${palavras.length > PALAVRAS_SEM_TEMA ? `${inicio}...` : inicio}"`;
@@ -276,9 +281,9 @@ export async function processarMensagem(entrada: {
 
   // Memória da conversa: só trocas de conteúdo; a dúvida pendente entra no lugar da mensagem de confirmação
   const perguntaDeConteudo = pendente ?? entrada.mensagem;
-  if (ehTrocaDeConteudo(rodada.camada, resultado, perguntaDeConteudo)) {
+  if (isContentTurn(rodada.camada, resultado, perguntaDeConteudo)) {
     const troca = { pergunta: perguntaDeConteudo, respostas: resultado.respostas };
-    const custoResumo = await memoriaDa(sessao.id).adicionar(troca, gerador.resumir?.bind(gerador));
+    const custoResumo = await memoryFor(sessao.id).add(troca, gerador.resumir?.bind(gerador));
     // A troca que tira as mais antigas da janela faz o Claude resumir, mesmo numa resposta da camada 6
     if (custoResumo > 0) chamadas.push({ tipo: 'resumo', custoUsd: custoResumo });
     custoLlmUsd += custoResumo;

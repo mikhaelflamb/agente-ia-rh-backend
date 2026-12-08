@@ -1,7 +1,7 @@
 import { AIMessage, type BaseMessage, type UsageMetadata } from '@langchain/core/messages';
 import { vi } from 'vitest';
 import { GeradorClaude, type CriarModeloChat, type ModeloChat, type OpcoesClaude } from '../../src/pipeline/claude-generator.js';
-import { OrcamentoDiario } from '../../src/pipeline/budget.js';
+import { DailyBudget } from '../../src/pipeline/budget.js';
 
 // Modelo de chat falso no formato do ChatAnthropic do LangChain: sem rede, com as chamadas registradas.
 
@@ -77,7 +77,7 @@ export function montarGeradorFalso(chat: OpcoesChatFalso = {}, extras: Partial<O
     timeoutMs: 1000,
     limitePorMinuto: 20,
     precos: PRECOS,
-    orcamento: new OrcamentoDiario(0.5),
+    orcamento: new DailyBudget(0.5),
     registro: { warn: () => {} },
     ...extras,
   });

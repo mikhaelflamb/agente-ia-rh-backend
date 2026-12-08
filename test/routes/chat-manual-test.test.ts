@@ -4,11 +4,11 @@ import type { Perfil } from '../../src/domain/types.js';
 import { env } from '../../src/env.js';
 import { GeradorClaude } from '../../src/pipeline/claude-generator.js';
 import { mensagens } from '../../src/pipeline/messages.js';
-import { OrcamentoDiario } from '../../src/pipeline/budget.js';
+import { DailyBudget } from '../../src/pipeline/budget.js';
 import { definirGerador } from '../../src/pipeline/pipeline.js';
 import { PROMPT_SISTEMA } from '../../src/pipeline/system-prompt.js';
-import { BuscadorTfidf } from '../../src/rag/retriever.js';
-import { JANELA_TROCAS } from '../../src/rag/memory.js';
+import { TfidfRetriever } from '../../src/rag/retriever.js';
+import { TURN_WINDOW } from '../../src/rag/memory.js';
 import { confirmacaoCerta, criarAppDeTeste, ids } from '../helpers/app.js';
 import { criarChatFalso, CUSTO_USO, CUSTO_USO_CURTO, PRECOS } from '../helpers/fake-chat.js';
 
@@ -54,7 +54,7 @@ describe('teste manual: dado pessoal antes das camadas 6 e 7', () => {
   it('"quanto eu ganho de vale refeição por mês?" cita o tema: não é dado pessoal e a busca acha o valor do vale', async () => {
     const pergunta = 'quanto eu ganho de vale refeição por mês?';
     expect((await perguntar('bruno', pergunta)).camada).not.toBe(4);
-    const [primeiro] = await new BuscadorTfidf().buscar(pergunta, buscarPerfil('bruno') as Perfil, 3);
+    const [primeiro] = await new TfidfRetriever().search(pergunta, buscarPerfil('bruno') as Perfil, 3);
     expect(primeiro.item.id).toBe('va-valor');
   });
 });
@@ -256,7 +256,7 @@ describe('teste manual 3: cortesia na camada 4', () => {
 describe('teste manual: busca', () => {
   // A busca decide quais trechos vão ao Claude; no modo roteirizado (sem chave), a confiança é a própria similaridade
   it('"por onde vou receber o vale?" traz o item do cartão em 1º, acima do limiar da camada 7', async () => {
-    const [primeiro] = await new BuscadorTfidf().buscar('por onde vou receber o vale?', buscarPerfil('bruno') as Perfil, 3);
+    const [primeiro] = await new TfidfRetriever().search('por onde vou receber o vale?', buscarPerfil('bruno') as Perfil, 3);
     expect(primeiro.item.id).toBe('va-admissao-prazo');
     expect(primeiro.score).toBeGreaterThanOrEqual(env.LIMIAR_GERADA);
   });
@@ -311,7 +311,7 @@ describe('teste manual 4: com o Claude (modelo falso)', () => {
         timeoutMs: 1000,
         limitePorMinuto: 1000,
         precos: PRECOS,
-        orcamento: new OrcamentoDiario(1),
+        orcamento: new DailyBudget(1),
         registro: { warn: () => {} },
       }),
     );
@@ -360,7 +360,7 @@ describe('teste manual 4: com o Claude (modelo falso)', () => {
 
   it('resposta da camada 6 com resumo da memória: llm.chamadas mostra o resumo e o custo dele', async () => {
     const sessaoId = await identificar('bruno');
-    for (let i = 0; i < JANELA_TROCAS; i++) {
+    for (let i = 0; i < TURN_WINDOW; i++) {
       const saida = await enviar('bruno', 'Qual o valor do vale?', sessaoId);
       expect(saida.camada).toBe(6);
       expect(saida.llm.chamadas).toEqual([]);

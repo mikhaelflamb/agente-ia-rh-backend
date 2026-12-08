@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
-import { ArmazenamentoMemoria } from '../src/storage/memory-storage.js';
+import { MemoryStateStorage } from '../src/storage/memory-storage.js';
 import { perfis } from '../src/data/loader.js';
 
 let app: FastifyInstance;
 
 beforeAll(async () => {
-  app = await buildApp({ logger: false, armazenamento: new ArmazenamentoMemoria() });
+  app = await buildApp({ logger: false, armazenamento: new MemoryStateStorage() });
 });
 
 afterAll(async () => {

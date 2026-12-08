@@ -226,13 +226,13 @@ A chave nunca aparece em log, resposta ou erro, e o `.env` está no `.gitignore`
 
 ## Busca (TF-IDF, embeddings ou híbrida)
 
-As camadas 4 a 8 usam a busca configurada em `RETRIEVER`, pela interface `Buscador` de `src/rag/retriever.ts`. Todas as implementações aplicam o filtro de perfil **antes** de buscar, então nunca devolvem item de outro público.
+As camadas 4 a 8 usam a busca configurada em `RETRIEVER`, pela interface `Retriever` de `src/rag/retriever.ts`. Todas as implementações aplicam o filtro de perfil **antes** de buscar, então nunca devolvem item de outro público.
 
 | `RETRIEVER` | Como funciona | Limiares |
 | --- | --- | --- |
-| `tfidf` | `BuscadorTfidf`: TF-IDF com cosseno sobre a pergunta principal e as variações (`src/pipeline/search.ts`) | `LIMIAR_APROVADA` e `LIMIAR_GERADA` |
-| `embeddings` | `BuscadorEmbeddings`: LangChain.js com `HuggingFaceTransformersEmbeddings` (modelo local, formato e5 com `query: ` e `passage: `) num `MemoryVectorStore`. Cada item vira um documento para a pergunta principal e um por variação (a resposta aprovada fica fora do índice); o resultado fica com o melhor score de cada item | `LIMIAR_APROVADA_EMB` e `LIMIAR_GERADA_EMB` |
-| `hibrido` (padrão) | `BuscadorHibrido`: roda os dois e combina os rankings por Reciprocal Rank Fusion (k=60). Camada 6 só quando o TF-IDF passa de `LIMIAR_APROVADA` e o 1º dele é também o 1º dos embeddings; camada 7 recebe os 3 primeiros da fusão e os seguintes a até `MARGEM_TRECHOS` do 1º (até `MAX_TRECHOS`), e o Claude escolhe; camada 8 sem Claude só quando os dois ficam abaixo dos próprios limiares de geração | Os dos dois buscadores |
+| `tfidf` | `TfidfRetriever`: TF-IDF com cosseno sobre a pergunta principal e as variações (`src/pipeline/search.ts`) | `LIMIAR_APROVADA` e `LIMIAR_GERADA` |
+| `embeddings` | `EmbeddingsRetriever`: LangChain.js com `HuggingFaceTransformersEmbeddings` (modelo local, formato e5 com `query: ` e `passage: `) num `MemoryVectorStore`. Cada item vira um documento para a pergunta principal e um por variação (a resposta aprovada fica fora do índice); o resultado fica com o melhor score de cada item | `LIMIAR_APROVADA_EMB` e `LIMIAR_GERADA_EMB` |
+| `hibrido` (padrão) | `HybridRetriever`: roda os dois e combina os rankings por Reciprocal Rank Fusion (k=60). Camada 6 só quando o TF-IDF passa de `LIMIAR_APROVADA` e o 1º dele é também o 1º dos embeddings; camada 7 recebe os 3 primeiros da fusão e os seguintes a até `MARGEM_TRECHOS` do 1º (até `MAX_TRECHOS`), e o Claude escolhe; camada 8 sem Claude só quando os dois ficam abaixo dos próprios limiares de geração | Os dos dois buscadores |
 
 Com `embeddings` ou `hibrido` (o padrão), a API indexa a base ao subir e registra o tempo no log: cerca de 3 s com o modelo em cache. **Na primeira vez, ela baixa o modelo de cerca de 470 MB para `.cache/`**, então precisa de internet e de alguns minutos; rode `npm run dev` uma vez antes de uma demonstração. Sem internet e sem cache, use `RETRIEVER=tfidf`.
 

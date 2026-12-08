@@ -11,68 +11,68 @@ import type { Troca } from '../pipeline/sessions.js';
 // alertas, mensagens do atendente, condução, fora de escopo ou dado pessoal.
 
 /** Trocas mantidas na íntegra; as mais antigas viram resumo (com chave) ou são descartadas */
-export const JANELA_TROCAS = 6;
+export const TURN_WINDOW = 6;
 
-export type Resumidor = (trocas: Troca[], resumoAnterior?: string) => Promise<RespostaAuxiliar | null>;
+export type Summarizer = (turns: Troca[], previousSummary?: string) => Promise<RespostaAuxiliar | null>;
 
-function paraTrocas(mensagens: BaseMessage[]): Troca[] {
-  const trocas: Troca[] = [];
-  for (let i = 0; i + 1 < mensagens.length; i += 2) {
-    trocas.push({ pergunta: String(mensagens[i].content), respostas: [String(mensagens[i + 1].content)] });
+function toTurns(messages: BaseMessage[]): Troca[] {
+  const turns: Troca[] = [];
+  for (let i = 0; i + 1 < messages.length; i += 2) {
+    turns.push({ pergunta: String(messages[i].content), respostas: [String(messages[i + 1].content)] });
   }
-  return trocas;
+  return turns;
 }
 
-export class MemoriaConversa {
-  readonly historico = new InMemoryChatMessageHistory();
+export class ConversationMemory {
+  readonly history = new InMemoryChatMessageHistory();
   /** Resumo das trocas que saíram da janela */
-  resumo?: string;
+  summary?: string;
 
-  async trocas(): Promise<Troca[]> {
-    return paraTrocas(await this.historico.getMessages());
+  async turns(): Promise<Troca[]> {
+    return toTurns(await this.history.getMessages());
   }
 
   /** Guarda a troca; acima da janela, resume as antigas (se houver resumidor) ou as descarta. Devolve o custo. */
-  async adicionar(troca: Troca, resumir?: Resumidor): Promise<number> {
-    await this.historico.addMessages([new HumanMessage(troca.pergunta), new AIMessage(troca.respostas.join(' '))]);
-    const mensagens = await this.historico.getMessages();
-    const excesso = mensagens.length / 2 - JANELA_TROCAS;
-    if (excesso <= 0) return 0;
+  async add(turn: Troca, summarize?: Summarizer): Promise<number> {
+    await this.history.addMessages([new HumanMessage(turn.pergunta), new AIMessage(turn.respostas.join(' '))]);
+    const messages = await this.history.getMessages();
+    const excess = messages.length / 2 - TURN_WINDOW;
+    if (excess <= 0) return 0;
 
-    const antigas = paraTrocas(mensagens.slice(0, excesso * 2));
-    await this.historico.clear();
-    await this.historico.addMessages(mensagens.slice(excesso * 2));
-    if (!resumir) return 0;
-    const resumo = await resumir(antigas, this.resumo);
-    if (resumo?.texto) this.resumo = resumo.texto;
-    return resumo?.custoUsd ?? 0;
+    const older = toTurns(messages.slice(0, excess * 2));
+    await this.history.clear();
+    await this.history.addMessages(messages.slice(excess * 2));
+    if (!summarize) return 0;
+    const summary = await summarize(older, this.summary);
+    if (summary?.texto) this.summary = summary.texto;
+    return summary?.custoUsd ?? 0;
   }
 }
 
 /** Troca que entra na memória: respostas de conteúdo das camadas 6 a 8 */
-export function ehTrocaDeConteudo(camada: number, resultado: Resultado, pergunta: string): boolean {
-  if (resultado.tema && TEMAS_SEM_LACUNA.has(resultado.tema)) return false;
-  if (camada === 6 || camada === 7) return resultado.respostas.length > 0;
+export function isContentTurn(layer: number, result: Resultado, question: string): boolean {
+  if (result.tema && TEMAS_SEM_LACUNA.has(result.tema)) return false;
+  if (layer === 6 || layer === 7) return result.respostas.length > 0;
   // Na camada 8, só perguntas de conteúdo (as curtas só recebem "não entendi")
-  return camada === 8 && pareceConteudo(pergunta);
+  return layer === 8 && pareceConteudo(question);
 }
 
-const memorias = new Map<string, MemoriaConversa>();
+const memories = new Map<string, ConversationMemory>();
 
-export function memoriaDa(sessaoId: string): MemoriaConversa {
-  let memoria = memorias.get(sessaoId);
-  if (!memoria) {
-    memoria = new MemoriaConversa();
-    memorias.set(sessaoId, memoria);
+export function memoryFor(sessionId: string): ConversationMemory {
+  let memory = memories.get(sessionId);
+  if (!memory) {
+    memory = new ConversationMemory();
+    memories.set(sessionId, memory);
   }
-  return memoria;
+  return memory;
 }
 
-export function apagarMemoria(sessaoId: string) {
-  memorias.delete(sessaoId);
+export function deleteMemory(sessionId: string) {
+  memories.delete(sessionId);
 }
 
 /** Apaga todas as memórias (usado nos testes) */
-export function limparMemorias() {
-  memorias.clear();
+export function clearMemories() {
+  memories.clear();
 }

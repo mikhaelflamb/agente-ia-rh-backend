@@ -5,7 +5,7 @@ import { z } from 'zod';
 // Para trocar por Redis ou Postgres, basta outra implementação desta interface (as camadas não mudam).
 // Com mais de uma instância, esta interface precisa virar operações assíncronas por chave.
 
-export const estadoSchema = z.object({
+export const stateSchema = z.object({
   /** Gasto do dia no fuso America/Sao_Paulo ("AAAA-MM-DD") */
   orcamento: z.object({ dia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), gastoUsd: z.number().min(0) }).optional(),
   /** Por perfil (no produto, por telefone): confirmações erradas e horário (ms) do fim do bloqueio */
@@ -15,17 +15,17 @@ export const estadoSchema = z.object({
   ),
 });
 
-export type EstadoPersistido = z.infer<typeof estadoSchema>;
+export type PersistedState = z.infer<typeof stateSchema>;
 
-export const estadoVazio = (): EstadoPersistido => ({ perfis: {} });
+export const emptyState = (): PersistedState => ({ perfis: {} });
 
-export interface ArmazenamentoEstado {
+export interface StateStorage {
   /** Devolve o último estado salvo; sem estado (ou ilegível), o estado vazio */
-  carregar(): Promise<EstadoPersistido>;
-  salvar(estado: EstadoPersistido): Promise<void>;
+  load(): Promise<PersistedState>;
+  save(state: PersistedState): Promise<void>;
 }
 
 /** Só o que o armazenamento usa do log do Fastify */
-export interface RegistroArmazenamento {
-  warn(mensagem: string): void;
+export interface StorageLogger {
+  warn(message: string): void;
 }

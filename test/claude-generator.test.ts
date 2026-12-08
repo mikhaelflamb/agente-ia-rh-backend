@@ -5,12 +5,12 @@ import { itensParaPerfil } from '../src/domain/audience-filter.js';
 import type { PerfilCadastrado } from '../src/domain/types.js';
 import { ranquear } from '../src/pipeline/search.js';
 import { calcularCustoUsd, MAX_TOKENS_REESCRITA } from '../src/pipeline/claude-generator.js';
-import { OrcamentoDiario } from '../src/pipeline/budget.js';
+import { DailyBudget } from '../src/pipeline/budget.js';
 import { camada7Gerada } from '../src/pipeline/layers/layer7-generated.js';
 import type { Contexto } from '../src/pipeline/context.js';
 import { normalizarTexto } from '../src/pipeline/normalize.js';
 import { obterOuCriarSessao } from '../src/pipeline/sessions.js';
-import { MemoriaConversa } from '../src/rag/memory.js';
+import { ConversationMemory } from '../src/rag/memory.js';
 import { CUSTO_USO, CUSTO_USO_CURTO, montarGeradorFalso, PRECOS, USO } from './helpers/fake-chat.js';
 
 // GeradorClaude com o ChatAnthropic do LangChain substituído por um modelo falso (sem rede)
@@ -173,12 +173,12 @@ describe('GeradorClaude', () => {
 
   it('orçamento diário esgotado passa a usar o roteirizado até o dia seguinte', async () => {
     let agora = new Date('2026-10-21T15:00:00-03:00');
-    const orcamento = new OrcamentoDiario(0.0005, () => agora);
+    const orcamento = new DailyBudget(0.0005, () => agora);
     const { gerador, resposta } = montarGeradorFalso(comValido, { orcamento });
 
     const primeira = await gerador.gerar(pergunta, bruno, candidatos, []);
     expect(primeira.llm.modo).toBe('claude');
-    expect(orcamento.gastoHojeUsd()).toBeCloseTo(CUSTO_USO, 10);
+    expect(orcamento.spentTodayUsd()).toBeCloseTo(CUSTO_USO, 10);
 
     const segunda = await gerador.gerar(pergunta, bruno, candidatos, []);
     expect(segunda.llm.modo).toBe('orcamento-esgotado');
@@ -195,7 +195,7 @@ describe('GeradorClaude: reescrita e resumo', () => {
   const historico = [{ pergunta: 'Entrei no dia 10. Quando vou receber o valor cheio?', respostas: ['No mês da admissão…'] }];
 
   it('reescreve com max_tokens 80, enviando o histórico e somando o custo', async () => {
-    const orcamento = new OrcamentoDiario(0.5);
+    const orcamento = new DailyBudget(0.5);
     const { gerador, texto, configs } = montarGeradorFalso(
       { texto: async () => 'Fui admitido no dia 10, quanto recebo de vale alimentação no primeiro mês?' },
       { orcamento },
@@ -210,12 +210,12 @@ describe('GeradorClaude: reescrita e resumo', () => {
     const enviado = textoDas(texto.mock.calls[0][0]);
     expect(enviado).toContain('Entrei no dia 10');
     expect(enviado).toContain('Como falei, nesse caso quanto seria?');
-    expect(orcamento.gastoHojeUsd()).toBeCloseTo(CUSTO_USO_CURTO, 10);
+    expect(orcamento.spentTodayUsd()).toBeCloseTo(CUSTO_USO_CURTO, 10);
   });
 
   it('reescrita respeita orçamento e falhas: devolve null', async () => {
-    const orcamento = new OrcamentoDiario(0.5);
-    orcamento.somar(1);
+    const orcamento = new DailyBudget(0.5);
+    orcamento.add(1);
     const semOrcamento = montarGeradorFalso({}, { orcamento });
     expect(await semOrcamento.gerador.reescrever('e quanto custa isso?', historico)).toBeNull();
     expect(semOrcamento.texto).not.toHaveBeenCalled();
@@ -296,8 +296,8 @@ describe('camada 7 restrita à base', () => {
       mensagensNoMinuto: 1,
       gerador,
       ranking: async () => ranquear(mensagem, itensParaPerfil(bruno, itens)),
-      limiares: { aprovada: 0.55, gerada: 0.25 },
-      memoria: new MemoriaConversa(),
+      limiares: { approved: 0.55, generated: 0.25 },
+      memoria: new ConversationMemory(),
       rankingComContexto: false,
       custoLlmUsd: 0,
       chamadas: [],

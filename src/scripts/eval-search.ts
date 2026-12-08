@@ -18,8 +18,8 @@ import {
   mencionaTema,
 } from '../pipeline/conversation.js';
 import { normalizarTexto } from '../pipeline/normalize.js';
-import { criarBuscador, type Buscador, type ResultadoBusca } from '../rag/retriever.js';
-import { precisaReescrever, reescreverPergunta } from '../rag/rewrite.js';
+import { createRetriever, type Retriever, type SearchResult } from '../rag/retriever.js';
+import { needsRewrite, rewriteQuestion } from '../rag/rewrite.js';
 
 interface Pergunta {
   id: string;
@@ -34,7 +34,7 @@ interface Pergunta {
 
 interface Resultado {
   pergunta: Pergunta;
-  top: ResultadoBusca[];
+  top: SearchResult[];
   usouAnterior: boolean;
   /** Pergunta reescrita pelo Claude (modo --reescrita) */
   reescrita?: string;
@@ -50,7 +50,7 @@ interface Resultado {
 }
 
 interface Avaliacao {
-  buscador: Buscador;
+  buscador: Retriever;
   rotulo: string;
   custoUsd: number;
   resultados: Resultado[];
@@ -86,12 +86,12 @@ const perguntas = todasAsPerguntas.filter(
 const tratadasAntes = todasAsPerguntas.length - perguntas.length;
 
 /** Mesmas decisões da esteira: no híbrido, as marcações do buscador; nos outros, o score contra os limiares */
-const comoItem = (r?: ResultadoBusca) => r && { item: r.item, similaridade: r.score, aprovado: r.aprovado, relevante: r.relevante };
-const relevante = (buscador: Buscador, r?: ResultadoBusca) => passaGerada(comoItem(r), buscador.limiares);
-const aprovado = (buscador: Buscador, r?: ResultadoBusca) => passaAprovada(comoItem(r), buscador.limiares);
+const comoItem = (r?: SearchResult) => r && { item: r.item, similaridade: r.score, aprovado: r.approved, relevante: r.relevant };
+const relevante = (buscador: Retriever, r?: SearchResult) => passaGerada(comoItem(r), buscador.thresholds);
+const aprovado = (buscador: Retriever, r?: SearchResult) => passaAprovada(comoItem(r), buscador.thresholds);
 
 interface Busca {
-  top: ResultadoBusca[];
+  top: SearchResult[];
   usouAnterior: boolean;
   reescrita?: string;
   custoUsd?: number;
@@ -101,36 +101,36 @@ interface Busca {
  * Mesma regra do pipeline: em continuações, com gerador (Claude), a busca usa a pergunta reescrita;
  * sem ele, com similaridade baixa, tenta de novo juntando a pergunta anterior.
  */
-async function buscar(buscador: Buscador, { pergunta, anterior, perfilId }: Pergunta, gerador?: GeradorResposta): Promise<Busca> {
+async function buscar(buscador: Retriever, { pergunta, anterior, perfilId }: Pergunta, gerador?: GeradorResposta): Promise<Busca> {
   const perfil = buscarPerfil(perfilId);
   if (!perfil) throw new Error(`Perfil "${perfilId}" não existe`);
-  const direto = await buscador.buscar(pergunta, perfil, 3);
+  const direto = await buscador.search(pergunta, perfil, 3);
   // Reescrita descartada (abaixo do limiar) continua no relatório e no custo
   let descartada: { reescrita?: string; custoUsd?: number } = {};
-  if (gerador && anterior && precisaReescrever(normalizarTexto(pergunta), relevante(buscador, direto[0]))) {
+  if (gerador && anterior && needsRewrite(normalizarTexto(pergunta), relevante(buscador, direto[0]))) {
     // A troca anterior simula a camada 6: a resposta aprovada do item mais parecido com a pergunta anterior
-    const [doAnterior] = await buscador.buscar(anterior, perfil, 1);
+    const [doAnterior] = await buscador.search(anterior, perfil, 1);
     const historico = [{ pergunta: anterior, respostas: [doAnterior?.item.respostaAprovada ?? ''] }];
-    const reescrita = await reescreverPergunta(gerador, pergunta, historico);
-    if (reescrita?.pergunta) {
-      const top = await buscador.buscar(reescrita.pergunta, perfil, 3);
+    const reescrita = await rewriteQuestion(gerador, pergunta, historico);
+    if (reescrita?.question) {
+      const top = await buscador.search(reescrita.question, perfil, 3);
       // Como no pipeline: reescrita que não passa do limiar de geração não substitui a busca
       if (relevante(buscador, top[0])) {
-        return { top, usouAnterior: true, reescrita: reescrita.pergunta, custoUsd: reescrita.custoUsd };
+        return { top, usouAnterior: true, reescrita: reescrita.question, custoUsd: reescrita.costUsd };
       }
       descartada = {
-        reescrita: `${reescrita.pergunta} (descartada: ${fmt(top[0]?.score ?? 0)})`,
-        custoUsd: reescrita.custoUsd,
+        reescrita: `${reescrita.question} (descartada: ${fmt(top[0]?.score ?? 0)})`,
+        custoUsd: reescrita.costUsd,
       };
     }
   }
   if (relevante(buscador, direto[0]) || !anterior) return { top: direto, usouAnterior: false, ...descartada };
-  const juntando = await buscador.buscar(`${anterior} ${pergunta}`, perfil, 3);
+  const juntando = await buscador.search(`${anterior} ${pergunta}`, perfil, 3);
   if (!relevante(buscador, juntando[0])) return { top: direto, usouAnterior: false, ...descartada };
   return { top: juntando, usouAnterior: true, ...descartada };
 }
 
-async function avaliar(buscador: Buscador, rotulo: string = buscador.nome, gerador?: GeradorResposta): Promise<Avaliacao> {
+async function avaliar(buscador: Retriever, rotulo: string = buscador.name, gerador?: GeradorResposta): Promise<Avaliacao> {
   const resultados: Resultado[] = [];
   let custoUsd = 0;
   for (const pergunta of perguntas) {
@@ -233,11 +233,11 @@ function distribuicao(a: Avaliacao): string[] {
 
 function detalhes(a: Avaliacao): string[] {
   const linhas: string[] = [];
-  const { aprovada, gerada } = a.buscador.limiares;
+  const { approved, generated } = a.buscador.thresholds;
   linhas.push(
-    a.buscador.nome === 'hibrido'
+    a.buscador.name === 'hibrido'
       ? `Decisões: camada 6 com TF-IDF ≥ ${env.LIMIAR_APROVADA} e o mesmo 1º lugar nos embeddings, fora caso específico e continuação; camada 8 só com TF-IDF < ${env.LIMIAR_GERADA} e embeddings < ${env.LIMIAR_GERADA_EMB}. Score: RRF normalizado (k=60).`
-      : `Limiares: aprovada ${aprovada}, geração ${gerada}.`,
+      : `Limiares: aprovada ${approved}, geração ${generated}.`,
     '',
   );
   linhas.push('| Métrica | Resultado |', '| --- | --- |', ...metricas(a).map(([m, v]) => `| ${m} | ${v} |`), '');
@@ -304,7 +304,7 @@ function comparacao(base: Avaliacao, nova: Avaliacao): string[] {
   return linhas;
 }
 
-const principal = await criarBuscador(env.RETRIEVER);
+const principal = await createRetriever(env.RETRIEVER);
 const linhas: string[] = [];
 let avaliacaoPrincipal: Avaliacao;
 const primeiroLugar = (r: Resultado) => (r.top[0] ? `${r.top[0].item.id} (${fmt(r.top[0].score)})` : '-');
@@ -316,7 +316,7 @@ if (comReescrita) {
   avaliacaoPrincipal = await avaliar(principal, 'reescrita (Claude)', gerador);
   const filtro = categoriaFiltro ? ` (categoria ${categoriaFiltro})` : '';
   linhas.push(
-    `Perguntas: ${perguntas.length}${filtro}. Busca: ${principal.nome}. Custo das reescritas: US$ ${avaliacaoPrincipal.custoUsd.toFixed(6)}.`,
+    `Perguntas: ${perguntas.length}${filtro}. Busca: ${principal.name}. Custo das reescritas: US$ ${avaliacaoPrincipal.custoUsd.toFixed(6)}.`,
     '',
   );
   linhas.push(...comparacao(concatenacao, avaliacaoPrincipal));
@@ -343,12 +343,12 @@ if (comReescrita) {
   );
 }
 
-if (!comReescrita && principal.nome !== 'tfidf') {
-  const tfidf = await avaliar(await criarBuscador('tfidf'));
+if (!comReescrita && principal.name !== 'tfidf') {
+  const tfidf = await avaliar(await createRetriever('tfidf'));
   linhas.push(...comparacao(tfidf, avaliacaoPrincipal));
   // No híbrido, compara também com os embeddings sozinhos (o mesmo índice)
-  if (principal.nome === 'hibrido') {
-    const embeddings = await avaliar(await criarBuscador('embeddings', { info: () => {} }));
+  if (principal.name === 'hibrido') {
+    const embeddings = await avaliar(await createRetriever('embeddings', { info: () => {} }));
     linhas.push('### Três modos', '', '| Métrica | tfidf | embeddings | hibrido |', '| --- | --- | --- | --- |');
     const [mt, me, mh] = [metricas(tfidf), metricas(embeddings), metricas(avaliacaoPrincipal)];
     mt.forEach(([nome, valor], i) => linhas.push(`| ${nome} | ${valor} | ${me[i][1]} | ${mh[i][1]} |`));
@@ -367,18 +367,18 @@ console.log(relatorio);
 
 const indiceSalvar = process.argv.indexOf('--salvar');
 if (indiceSalvar !== -1) {
-  const destino = resolve(raiz, process.argv[indiceSalvar + 1] ?? `docs/avaliacao/busca-${principal.nome}.md`);
+  const destino = resolve(raiz, process.argv[indiceSalvar + 1] ?? `docs/avaliacao/busca-${principal.name}.md`);
   const descricao = comReescrita
-    ? `Nas continuações, a busca (${principal.nome}) usa a pergunta reescrita pelo Claude (\`${env.ANTHROPIC_MODEL}\`, LangChain), comparada com a concatenação da pergunta anterior`
-    : principal.nome === 'tfidf'
+    ? `Nas continuações, a busca (${principal.name}) usa a pergunta reescrita pelo Claude (\`${env.ANTHROPIC_MODEL}\`, LangChain), comparada com a concatenação da pergunta anterior`
+    : principal.name === 'tfidf'
       ? 'A busca é a TF-IDF com cosseno (`src/pipeline/search.ts`), com a nova tentativa juntando a pergunta anterior'
-      : principal.nome === 'hibrido'
+      : principal.name === 'hibrido'
         ? `A busca é a híbrida (TF-IDF + embeddings \`${env.EMBEDDINGS_MODELO}\` por Reciprocal Rank Fusion), comparada com os dois modos`
         : `A busca é por embeddings (\`${env.EMBEDDINGS_MODELO}\`, LangChain \`MemoryVectorStore\`), comparada com a TF-IDF`;
   const titulo = comReescrita
     ? 'reescrita da pergunta'
-    : { tfidf: 'linha de base (TF-IDF)', embeddings: 'embeddings', hibrido: 'híbrida' }[principal.nome];
-  const opcoes = [`RETRIEVER=${principal.nome}`, ...(comReescrita ? ['--reescrita'] : []), ...(categoriaFiltro ? [`--categoria ${categoriaFiltro}`] : [])];
+    : { tfidf: 'linha de base (TF-IDF)', embeddings: 'embeddings', hibrido: 'híbrida' }[principal.name];
+  const opcoes = [`RETRIEVER=${principal.name}`, ...(comReescrita ? ['--reescrita'] : []), ...(categoriaFiltro ? [`--categoria ${categoriaFiltro}`] : [])];
   const cabecalho = [
     `# Avaliação da busca · ${titulo}`,
     '',

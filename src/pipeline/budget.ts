@@ -1,7 +1,7 @@
-// Gasto diário com o Claude, em memória (fonte da verdade) e salvo pelo estado-runtime a cada mudança.
+// Gasto diário com o Claude, em memória (fonte da verdade) e salvo pelo RuntimeState a cada mudança.
 // O dia vira à meia-noite de Brasília.
 
-const formatoDia = new Intl.DateTimeFormat('en-CA', {
+const dayFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Sao_Paulo',
   year: 'numeric',
   month: '2-digit',
@@ -9,69 +9,69 @@ const formatoDia = new Intl.DateTimeFormat('en-CA', {
 });
 
 /** "AAAA-MM-DD" no fuso America/Sao_Paulo */
-export function diaEmSaoPaulo(data: Date): string {
-  return formatoDia.format(data);
+export function dayInSaoPaulo(date: Date): string {
+  return dayFormat.format(date);
 }
 
 /** Gasto salvo: o dia ("AAAA-MM-DD" em São Paulo) e o valor */
-export interface GastoDoDia {
+export interface DailySpend {
   dia: string;
   gastoUsd: number;
 }
 
-export class OrcamentoDiario {
-  private dia: string;
-  private gasto = 0;
-  /** Avisado a cada mudança do gasto (o estado-runtime grava o snapshot) */
-  aoMudar?: () => void;
+export class DailyBudget {
+  private day: string;
+  private spent = 0;
+  /** Avisado a cada mudança do gasto (o RuntimeState grava o snapshot) */
+  onChange?: () => void;
 
   constructor(
-    readonly limiteUsd: number,
-    private readonly agora: () => Date = () => new Date(),
+    readonly limitUsd: number,
+    private readonly now: () => Date = () => new Date(),
   ) {
-    this.dia = diaEmSaoPaulo(this.agora());
+    this.day = dayInSaoPaulo(this.now());
   }
 
-  private virarDia() {
-    const hoje = diaEmSaoPaulo(this.agora());
-    if (hoje !== this.dia) {
-      this.dia = hoje;
-      this.gasto = 0;
-      this.aoMudar?.();
+  private rollOverDay() {
+    const today = dayInSaoPaulo(this.now());
+    if (today !== this.day) {
+      this.day = today;
+      this.spent = 0;
+      this.onChange?.();
     }
   }
 
-  gastoHojeUsd(): number {
-    this.virarDia();
-    return this.gasto;
+  spentTodayUsd(): number {
+    this.rollOverDay();
+    return this.spent;
   }
 
-  esgotado(): boolean {
-    return this.gastoHojeUsd() >= this.limiteUsd;
+  isExhausted(): boolean {
+    return this.spentTodayUsd() >= this.limitUsd;
   }
 
   /** Zera o gasto do dia (usado nos testes) */
-  zerar() {
-    this.gasto = 0;
-    this.aoMudar?.();
+  reset() {
+    this.spent = 0;
+    this.onChange?.();
   }
 
-  somar(usd: number) {
-    this.virarDia();
-    this.gasto += usd;
-    this.aoMudar?.();
+  add(usd: number) {
+    this.rollOverDay();
+    this.spent += usd;
+    this.onChange?.();
   }
 
-  exportar(): GastoDoDia {
-    this.virarDia();
-    return { dia: this.dia, gastoUsd: this.gasto };
+  snapshot(): DailySpend {
+    this.rollOverDay();
+    return { dia: this.day, gastoUsd: this.spent };
   }
 
   /** Restaura o gasto salvo; se for de outro dia (fuso de São Paulo), descarta. Devolve se restaurou. */
-  restaurar(salvo: GastoDoDia): boolean {
-    this.virarDia();
-    if (salvo.dia !== this.dia) return false;
-    this.gasto = salvo.gastoUsd;
+  restore(saved: DailySpend): boolean {
+    this.rollOverDay();
+    if (saved.dia !== this.day) return false;
+    this.spent = saved.gastoUsd;
     return true;
   }
 }

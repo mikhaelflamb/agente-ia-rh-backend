@@ -6,27 +6,27 @@ import type { Troca } from '../pipeline/sessions.js';
 // vira uma pergunta completa e independente, montada pelo Claude a partir da memória da conversa.
 
 // Pronomes que apontam para algo dito antes; só contam quando a mensagem não tem tema próprio
-const PRONOMES = /\b(isso|isto|disso|nisso|esse|essa|esses|essas|nesse|nessa|ele|ela|dele|dela|nele|nela|o mesmo|a mesma)\b/;
+const PRONOUNS = /\b(isso|isto|disso|nisso|esse|essa|esses|essas|nesse|nessa|ele|ela|dele|dela|nele|nela|o mesmo|a mesma)\b/;
 
 /** Continuação explícita, ou pronome numa mensagem cuja busca direta não achou tema (nada relevante para a camada 7) */
-export function precisaReescrever(texto: string, temTemaProprio: boolean): boolean {
-  return CONTINUACAO.test(texto) || (PRONOMES.test(texto) && !temTemaProprio);
+export function needsRewrite(text: string, hasOwnTopic: boolean): boolean {
+  return CONTINUACAO.test(text) || (PRONOUNS.test(text) && !hasOwnTopic);
 }
 
-export interface PerguntaReescrita {
-  pergunta: string;
-  custoUsd: number;
+export interface RewrittenQuestion {
+  question: string;
+  costUsd: number;
 }
 
 /** Pede a reescrita ao gerador (Claude); null sem chave, sem histórico ou quando a chamada falha */
-export async function reescreverPergunta(
-  gerador: GeradorResposta,
-  mensagem: string,
-  historico: Troca[],
-  resumo?: string,
-): Promise<PerguntaReescrita | null> {
-  if (!gerador.reescrever || (historico.length === 0 && !resumo)) return null;
-  const reescrita = await gerador.reescrever(mensagem, historico, resumo);
-  if (!reescrita) return null;
-  return { pergunta: reescrita.texto, custoUsd: reescrita.custoUsd };
+export async function rewriteQuestion(
+  generator: GeradorResposta,
+  message: string,
+  history: Troca[],
+  summary?: string,
+): Promise<RewrittenQuestion | null> {
+  if (!generator.reescrever || (history.length === 0 && !summary)) return null;
+  const rewritten = await generator.reescrever(message, history, summary);
+  if (!rewritten) return null;
+  return { question: rewritten.texto, costUsd: rewritten.custoUsd };
 }

@@ -1,14 +1,14 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
-import type { ArmazenamentoEstado } from './storage/storage.js';
-import { ArmazenamentoArquivo } from './storage/file-storage.js';
-import { EstadoRuntime } from './storage/runtime-state.js';
+import type { StateStorage } from './storage/storage.js';
+import { FileStateStorage } from './storage/file-storage.js';
+import { RuntimeState } from './storage/runtime-state.js';
 import { env } from './env.js';
 import { registrarTratamentoDeErros } from './errors.js';
 import { findLegacyEnvVars } from './legacy-env.js';
 import { orcamentoDiario, type GeradorResposta } from './pipeline/generator.js';
 import { definirBuscador, definirGerador } from './pipeline/pipeline.js';
-import { criarBuscador, type Buscador } from './rag/retriever.js';
+import { createRetriever, type Retriever } from './rag/retriever.js';
 import { healthRoutes } from './routes/health.js';
 import { baseRoutes } from './routes/knowledge-base.js';
 import { chatRoutes } from './routes/chat.js';
@@ -19,9 +19,9 @@ interface OpcoesApp {
   /** Gerador da camada 7; sem ele, o padrão pela configuração do .env */
   gerador?: GeradorResposta;
   /** Buscador da esteira; sem ele, o configurado em RETRIEVER (com embeddings, indexa a base ao subir) */
-  buscador?: Buscador;
+  buscador?: Retriever;
   /** Onde fica o gasto do dia e os bloqueios; sem ele, o arquivo de ESTADO_ARQUIVO (os testes usam a memória) */
-  armazenamento?: ArmazenamentoEstado;
+  armazenamento?: StateStorage;
 }
 
 // Cria e configura a instância do Fastify
@@ -51,20 +51,20 @@ export async function buildApp(opcoes: OpcoesApp = {}) {
   }
 
   definirGerador(opcoes.gerador);
-  definirBuscador(opcoes.buscador ?? (await criarBuscador(env.RETRIEVER, { info: (mensagem) => app.log.info(mensagem) })));
+  definirBuscador(opcoes.buscador ?? (await createRetriever(env.RETRIEVER, { info: (mensagem) => app.log.info(mensagem) })));
 
   // Gasto do dia e bloqueios voltam do armazenamento; arquivo ausente ou ilegível sobe vazio, com aviso no log
   const registro = { warn: (mensagem: string) => app.log.warn(mensagem) };
-  const estado = new EstadoRuntime(
-    opcoes.armazenamento ?? new ArmazenamentoArquivo(env.ESTADO_ARQUIVO, registro),
+  const estado = new RuntimeState(
+    opcoes.armazenamento ?? new FileStateStorage(env.ESTADO_ARQUIVO, registro),
     orcamentoDiario,
     registro,
   );
-  await estado.carregar();
+  await estado.load();
   // Ao fechar (Ctrl+C, SIGTERM), espera a última gravação terminar
   app.addHook('onClose', async () => {
-    estado.desligar();
-    await estado.aguardarGravacoes();
+    estado.shutdown();
+    await estado.waitForWrites();
   });
 
   registrarTratamentoDeErros(app);

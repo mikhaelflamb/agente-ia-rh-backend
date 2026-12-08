@@ -2,7 +2,7 @@ import type { InjectOptions } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { env } from '../../src/env.js';
 import { GeradorClaude } from '../../src/pipeline/claude-generator.js';
-import { OrcamentoDiario } from '../../src/pipeline/budget.js';
+import { DailyBudget } from '../../src/pipeline/budget.js';
 import { confirmacaoCerta, criarAppDeTeste } from '../helpers/app.js';
 import { criarChatFalso, PRECOS } from '../helpers/fake-chat.js';
 import { keyPaths } from '../helpers/key-paths.js';
@@ -43,7 +43,7 @@ const teste = criarAppDeTeste({
     timeoutMs: 1000,
     limitePorMinuto: 1000,
     precos: PRECOS,
-    orcamento: new OrcamentoDiario(1),
+    orcamento: new DailyBudget(1),
     registro: { warn: () => {} },
   }),
 });

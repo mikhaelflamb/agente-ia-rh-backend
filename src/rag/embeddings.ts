@@ -11,21 +11,21 @@ transformers.cacheDir = resolve(process.cwd(), '.cache');
  * Formato da família e5: perguntas com "query: " e documentos com "passage: ".
  * Sem os prefixos, a similaridade cai e a ordem dos resultados piora.
  */
-export class EmbeddingsE5 extends Embeddings {
+export class E5Embeddings extends Embeddings {
   constructor(private readonly base: Embeddings) {
     super({});
   }
 
-  embedQuery(texto: string): Promise<number[]> {
-    return this.base.embedQuery(`query: ${texto}`);
+  embedQuery(text: string): Promise<number[]> {
+    return this.base.embedQuery(`query: ${text}`);
   }
 
-  embedDocuments(textos: string[]): Promise<number[][]> {
-    return this.base.embedDocuments(textos.map((texto) => `passage: ${texto}`));
+  embedDocuments(texts: string[]): Promise<number[][]> {
+    return this.base.embedDocuments(texts.map((text) => `passage: ${text}`));
   }
 }
 
-export function criarEmbeddings(modelo = env.EMBEDDINGS_MODELO): Embeddings {
+export function createEmbeddings(model = env.EMBEDDINGS_MODELO): Embeddings {
   // O pipeline do LangChain já usa pooling "mean" com vetores normalizados, como o e5 pede
-  return new EmbeddingsE5(new HuggingFaceTransformersEmbeddings({ model: modelo }));
+  return new E5Embeddings(new HuggingFaceTransformersEmbeddings({ model }));
 }

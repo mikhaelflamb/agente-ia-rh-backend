@@ -7,35 +7,35 @@ import type { ItemBase, Publico } from '../domain/types.js';
 // e um por variação, todos com o id do item na metadata. A resposta aprovada fica fora do índice:
 // nos testes, ela puxava itens de texto parecido (docs/avaliacao/busca-embeddings.md).
 
-export interface MetadataItem {
+export interface ItemMetadata {
   itemId: string;
-  tema: string;
-  publico: Publico;
-  origem: 'pergunta' | 'variacao';
+  topic: string;
+  audience: Publico;
+  source: 'pergunta' | 'variacao';
 }
 
-export function documentosDo(item: ItemBase): Document<MetadataItem>[] {
-  const metadata = (origem: MetadataItem['origem']): MetadataItem => ({
+export function documentsFor(item: ItemBase): Document<ItemMetadata>[] {
+  const metadata = (source: ItemMetadata['source']): ItemMetadata => ({
     itemId: item.id,
-    tema: item.tema,
-    publico: item.publico,
-    origem,
+    topic: item.tema,
+    audience: item.publico,
+    source,
   });
   return [
     new Document({ pageContent: item.perguntaPrincipal, metadata: metadata('pergunta') }),
-    ...item.variacoes.map((variacao) => new Document({ pageContent: variacao, metadata: metadata('variacao') })),
+    ...item.variacoes.map((variation) => new Document({ pageContent: variation, metadata: metadata('variacao') })),
   ];
 }
 
-export interface Indice {
+export interface SearchIndex {
   store: MemoryVectorStore;
-  documentos: number;
-  duracaoMs: number;
+  documents: number;
+  durationMs: number;
 }
 
-export async function criarIndice(itens: ItemBase[], embeddings: Embeddings): Promise<Indice> {
-  const inicio = performance.now();
-  const documentos = itens.flatMap(documentosDo);
-  const store = await MemoryVectorStore.fromDocuments(documentos, embeddings);
-  return { store, documentos: documentos.length, duracaoMs: Math.round(performance.now() - inicio) };
+export async function createSearchIndex(items: ItemBase[], embeddings: Embeddings): Promise<SearchIndex> {
+  const start = performance.now();
+  const documents = items.flatMap(documentsFor);
+  const store = await MemoryVectorStore.fromDocuments(documents, embeddings);
+  return { store, documents: documents.length, durationMs: Math.round(performance.now() - start) };
 }

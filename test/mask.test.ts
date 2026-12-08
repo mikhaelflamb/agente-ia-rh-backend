@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { mascararDadosPessoais } from '../src/security/mask.js';
+import { maskPersonalData } from '../src/security/mask.js';
 
 // Máscara de CPF, telefone e datas no texto do colaborador (log, lacunas e Claude)
 
-describe('mascararDadosPessoais', () => {
+describe('maskPersonalData', () => {
   it.each([
     ['meu cpf é 123.456.789-09', 'meu cpf é [CPF]'],
     ['CPF: 123.456', 'CPF: [CPF]'],
@@ -12,7 +12,7 @@ describe('mascararDadosPessoais', () => {
     ['123456789-09', '[CPF]'],
     ['os primeiros são 123.456', 'os primeiros são [CPF]'],
   ])('CPF: "%s"', (texto, esperado) => {
-    expect(mascararDadosPessoais(texto)).toBe(esperado);
+    expect(maskPersonalData(texto)).toBe(esperado);
   });
 
   it.each([
@@ -23,7 +23,7 @@ describe('mascararDadosPessoais', () => {
     // 11 dígitos sem pontuação podem ser CPF ou celular: saem como telefone
     ['12345678909', '[TELEFONE]'],
   ])('telefone: "%s"', (texto, esperado) => {
-    expect(mascararDadosPessoais(texto)).toBe(esperado);
+    expect(maskPersonalData(texto)).toBe(esperado);
   });
 
   it.each([
@@ -33,7 +33,7 @@ describe('mascararDadosPessoais', () => {
     ['faltei dia 05/03', 'faltei dia [DATA]'],
     ['admissão em 05/03/24', 'admissão em [DATA]'],
   ])('data: "%s"', (texto, esperado) => {
-    expect(mascararDadosPessoais(texto)).toBe(esperado);
+    expect(maskPersonalData(texto)).toBe(esperado);
   });
 
   it.each([
@@ -48,6 +48,6 @@ describe('mascararDadosPessoais', () => {
     'recebo 100 reais de VT?',
     'o VA cai em 30 dias?',
   ])('sem dado pessoal, não muda: "%s"', (texto) => {
-    expect(mascararDadosPessoais(texto)).toBe(texto);
+    expect(maskPersonalData(texto)).toBe(texto);
   });
 });

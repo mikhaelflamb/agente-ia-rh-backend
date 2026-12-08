@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { buscarPerfil } from '../../src/data/loader.js';
 import type { PerfilCadastrado } from '../../src/domain/types.js';
 import { GeradorClaude } from '../../src/pipeline/claude-generator.js';
-import { OrcamentoDiario } from '../../src/pipeline/budget.js';
-import { memoriaDa } from '../../src/rag/memory.js';
+import { DailyBudget } from '../../src/pipeline/budget.js';
+import { memoryFor } from '../../src/rag/memory.js';
 import { camposDoLog } from '../../src/routes/chat.js';
 import { criarAppDeTeste, ids } from '../helpers/app.js';
 import { criarChatFalso, CUSTO_USO, CUSTO_USO_CURTO, PRECOS } from '../helpers/fake-chat.js';
@@ -42,7 +42,7 @@ const chat = criarChatFalso({
   texto: async () => textoReescrita,
 });
 
-const orcamento = new OrcamentoDiario(1);
+const orcamento = new DailyBudget(1);
 
 const teste = criarAppDeTeste({
   gerador: new GeradorClaude({
@@ -66,7 +66,7 @@ beforeEach(() => {
   saidaResposta = RESPOSTA_PADRAO;
   textoReescrita = 'Fui admitido no dia 10, quanto recebo de vale alimentação no primeiro mês?';
   falhar = false;
-  orcamento.zerar();
+  orcamento.reset();
   chat.resposta.mockClear();
   chat.texto.mockClear();
 });
@@ -84,7 +84,7 @@ describe('POST /api/chat no modo claude (mock)', () => {
   it('o custo vem do usage_metadata', async () => {
     const saida = await teste.perguntar('bruno', CASO_ESPECIFICO);
     expect(saida.custo.llmUsd).toBeCloseTo(CUSTO_USO, 10);
-    expect(orcamento.gastoHojeUsd()).toBeCloseTo(CUSTO_USO, 10);
+    expect(orcamento.spentTodayUsd()).toBeCloseTo(CUSTO_USO, 10);
   });
 
   it('itensUsados vazio vai para a camada 8', async () => {
@@ -104,7 +104,7 @@ describe('POST /api/chat no modo claude (mock)', () => {
     expect(resposta.camada).toBe(8);
     expect(resposta.llmUsada).toBe(true);
     expect(resposta.custo.llmUsd).toBeCloseTo(CUSTO_USO, 10);
-    expect(orcamento.gastoHojeUsd()).toBeCloseTo(CUSTO_USO, 10);
+    expect(orcamento.spentTodayUsd()).toBeCloseTo(CUSTO_USO, 10);
     expect(camposDoLog('bruno', CASO_ESPECIFICO, resposta, 10)).toMatchObject({
       camada: 8,
       modoLlm: 'claude',
@@ -138,7 +138,7 @@ describe('POST /api/chat no modo claude (mock)', () => {
   });
 
   it('orçamento esgotado usa o roteirizado sem chamar o modelo', async () => {
-    orcamento.somar(5);
+    orcamento.add(5);
     const saida = await teste.perguntar('bruno', CASO_ESPECIFICO);
     expect(chat.resposta).not.toHaveBeenCalled();
     expect(saida.llm.modo).toBe('orcamento-esgotado');
@@ -154,7 +154,7 @@ describe('POST /api/chat no modo claude (mock)', () => {
 
     expect(chat.resposta).toHaveBeenCalledTimes(1);
     const prompt = promptDa(chat.resposta.mock.calls[0]);
-    for (const texto of [prompt, JSON.stringify(await memoriaDa(sessaoId).trocas())]) {
+    for (const texto of [prompt, JSON.stringify(await memoryFor(sessaoId).turns())]) {
       expect(texto).not.toContain(confirmacao.nascimento);
       expect(texto).not.toContain(confirmacao.nascimento.replaceAll('/', ''));
       expect(texto).not.toMatch(new RegExp(`\\b${confirmacao.digitosCpf}\\b`));
@@ -162,7 +162,7 @@ describe('POST /api/chat no modo claude (mock)', () => {
       expect(texto).not.toContain('bom dia');
     }
     // A dúvida pendente entra na memória no lugar da mensagem de confirmação
-    expect((await memoriaDa(sessaoId).trocas()).map((troca) => troca.pergunta)).toEqual([
+    expect((await memoryFor(sessaoId).turns()).map((troca) => troca.pergunta)).toEqual([
       'qual o valor do vale?',
       CASO_ESPECIFICO,
     ]);
