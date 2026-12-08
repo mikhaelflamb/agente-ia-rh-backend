@@ -14,10 +14,10 @@ import {
   type RespostaAuxiliar,
   type RespostaGerada,
 } from './generator.js';
-import type { OrcamentoDiario } from './budget.js';
+import type { DailyBudget } from './budget.js';
 import { PROMPT_REESCRITA, PROMPT_RESUMO, PROMPT_SISTEMA } from './system-prompt.js';
 import type { Troca } from './sessions.js';
-import { mascararDadosPessoais } from '../security/mask.js';
+import { maskPersonalData } from '../security/mask.js';
 
 /** US$ por milhão de tokens */
 export interface PrecosLlm {
@@ -62,7 +62,7 @@ export interface OpcoesClaude {
   timeoutMs: number;
   limitePorMinuto: number;
   precos: PrecosLlm;
-  orcamento: OrcamentoDiario;
+  orcamento: DailyBudget;
   registro?: Registro;
 }
 
@@ -95,7 +95,7 @@ export function calcularCustoUsd(uso: UsageMetadata | undefined, precos: PrecosL
 // Só o texto do colaborador é mascarado: as respostas do bot e os trechos da base têm telefones do RH que o Claude precisa citar
 function formatarConversa(historico: Troca[]): string {
   return historico
-    .map((troca) => `Colaborador: ${mascararDadosPessoais(troca.pergunta)}\nAssistente: ${troca.respostas.join(' ')}`)
+    .map((troca) => `Colaborador: ${maskPersonalData(troca.pergunta)}\nAssistente: ${troca.respostas.join(' ')}`)
     .join('\n');
 }
 
@@ -135,7 +135,7 @@ export function montarMensagem(
     `<trechos>\n${trechos || '(nenhum trecho encontrado)'}\n</trechos>`,
     ...(opcoes.resumo ? [`<resumo_da_conversa>\n${opcoes.resumo}\n</resumo_da_conversa>`] : []),
     `<conversa>\n${conversa || '(início da conversa)'}\n</conversa>`,
-    `<pergunta>\n${mascararDadosPessoais(pergunta)}\n</pergunta>`,
+    `<pergunta>\n${maskPersonalData(pergunta)}\n</pergunta>`,
     // A pergunta completa, reescrita a partir do histórico, ajuda a entender continuações
     ...(opcoes.perguntaReescrita && opcoes.perguntaReescrita !== pergunta
       ? [`<pergunta_reescrita>\n${opcoes.perguntaReescrita}\n</pergunta_reescrita>`]
@@ -214,7 +214,7 @@ export class GeradorClaude implements GeradorResposta {
     descricao: string,
     executar: (signal: AbortSignal) => Promise<T>,
   ): Promise<{ ok: true; valor: T } | { ok: false; modo: ModoLlm; motivo: string }> {
-    if (this.opcoes.orcamento.esgotado()) {
+    if (this.opcoes.orcamento.isExhausted()) {
       return { ok: false, modo: 'orcamento-esgotado', motivo: 'Orçamento diário do Claude esgotado' };
     }
     if (!this.dentroDoLimite()) {
@@ -236,7 +236,7 @@ export class GeradorClaude implements GeradorResposta {
 
   private custo(uso: UsageMetadata | undefined): number {
     const custoUsd = calcularCustoUsd(uso, this.opcoes.precos);
-    this.opcoes.orcamento.somar(custoUsd);
+    this.opcoes.orcamento.add(custoUsd);
     return custoUsd;
   }
 
@@ -263,7 +263,7 @@ export class GeradorClaude implements GeradorResposta {
     const conteudo = [
       ...(resumo ? [`<resumo_da_conversa>\n${resumo}\n</resumo_da_conversa>`] : []),
       `<conversa>\n${formatarConversa(historico.slice(-MAX_TROCAS)) || '(início da conversa)'}\n</conversa>`,
-      `<mensagem>\n${mascararDadosPessoais(mensagem)}\n</mensagem>`,
+      `<mensagem>\n${maskPersonalData(mensagem)}\n</mensagem>`,
     ].join('\n\n');
     return this.auxiliar('reescrita', this.modeloReescrita, PROMPT_REESCRITA, conteudo);
   }

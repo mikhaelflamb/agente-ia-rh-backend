@@ -1,7 +1,7 @@
 import { itens as todosItens } from '../data/loader.js';
 import type { ItemBase } from '../domain/types.js';
 import { env } from '../env.js';
-import type { Limiares } from '../rag/retriever.js';
+import type { Thresholds } from '../rag/retriever.js';
 import { tokenizar } from './normalize.js';
 
 // Busca lexical por TF-IDF com cosseno. Cada frase (pergunta principal e variações) é um documento,
@@ -18,15 +18,15 @@ export interface ItemRelevante {
 }
 
 /** O item pode sair como resposta aprovada (camada 6) */
-export function passaAprovada(resultado: ItemRelevante | undefined, limiares: Limiares): boolean {
+export function passaAprovada(resultado: ItemRelevante | undefined, limiares: Thresholds): boolean {
   if (!resultado) return false;
-  return resultado.aprovado ?? resultado.similaridade >= limiares.aprovada;
+  return resultado.aprovado ?? resultado.similaridade >= limiares.approved;
 }
 
 /** O item é relevante o bastante para a camada 7 (abaixo disso, camada 8 sem chamar o Claude) */
-export function passaGerada(resultado: ItemRelevante | undefined, limiares: Limiares): boolean {
+export function passaGerada(resultado: ItemRelevante | undefined, limiares: Thresholds): boolean {
   if (!resultado) return false;
-  return resultado.relevante ?? resultado.similaridade >= limiares.gerada;
+  return resultado.relevante ?? resultado.similaridade >= limiares.generated;
 }
 
 /** Trechos que sempre vão para o Claude (quando relevantes), antes do corte pela margem */

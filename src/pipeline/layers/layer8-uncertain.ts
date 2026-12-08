@@ -2,7 +2,7 @@ import type { Camada } from '../context.js';
 import { temSentido } from '../conversation.js';
 import { mensagens } from '../messages.js';
 import { registrarLacuna } from '../records.js';
-import { mascararDadosPessoais } from '../../security/mask.js';
+import { maskPersonalData } from '../../security/mask.js';
 
 export const SEM_CERTEZA_PARA_TRANSBORDO = 2;
 
@@ -17,7 +17,7 @@ export const camada8SemCerteza: Camada = async ({ perfil, sessao, mensagem, text
   if (!temSentido(mensagem, texto)) return { respostas: [mensagens.naoEntendi(nome)], confianca };
 
   // GET /api/lacunas nunca mostra CPF, telefone ou data
-  registrarLacuna(perfil.id, mascararDadosPessoais(mensagem));
+  registrarLacuna(perfil.id, maskPersonalData(mensagem));
   sessao.semCertezaSeguidas += 1;
 
   if (sessao.semCertezaSeguidas >= SEM_CERTEZA_PARA_TRANSBORDO) {

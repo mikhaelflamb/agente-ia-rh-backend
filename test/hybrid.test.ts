@@ -4,7 +4,7 @@ import type { ItemBase, Perfil } from '../src/domain/types.js';
 import { env } from '../src/env.js';
 import { dentroDaMargem } from '../src/pipeline/search.js';
 import { removerSaudacaoInicial } from '../src/pipeline/conversation.js';
-import { BuscadorHibrido, RRF_K, type Buscador, type ResultadoBusca } from '../src/rag/retriever.js';
+import { HybridRetriever, RRF_K, type Retriever, type SearchResult } from '../src/rag/retriever.js';
 
 // Buscador híbrido com buscadores falsos (rankings fixos), sem modelo de embeddings
 
@@ -13,15 +13,15 @@ const item = (id: string) => itens.find((i) => i.id === id) as ItemBase;
 
 /** Buscador que devolve um ranking fixo e registra o perfil recebido */
 function falso(
-  nome: Buscador['nome'],
+  nome: Retriever['name'],
   ranking: [string, number][],
-  limiares = nome === 'tfidf' ? { aprovada: 0.55, gerada: 0.25 } : { aprovada: 0.95, gerada: 0.89 },
+  limiares = nome === 'tfidf' ? { approved: 0.55, generated: 0.25 } : { approved: 0.95, generated: 0.89 },
 ) {
   const perfis: Perfil[] = [];
-  const buscador: Buscador = {
-    nome,
-    limiares,
-    async buscar(_pergunta, perfil, k): Promise<ResultadoBusca[]> {
+  const buscador: Retriever = {
+    name: nome,
+    thresholds: limiares,
+    async search(_pergunta, perfil, k): Promise<SearchResult[]> {
       perfis.push(perfil);
       return ranking.slice(0, k).map(([id, score]) => ({ item: item(id), score }));
     },
@@ -29,11 +29,11 @@ function falso(
   return { buscador, perfis };
 }
 
-describe('BuscadorHibrido', () => {
+describe('HybridRetriever', () => {
   it('combina os rankings por Reciprocal Rank Fusion (k=60), com score normalizado', async () => {
     const tfidf = falso('tfidf', [['va-valor', 0.6], ['va-operadora', 0.4], ['va-ferias', 0.1]]);
     const emb = falso('embeddings', [['va-operadora', 0.92], ['va-valor', 0.91], ['va-ferias', 0.85]]);
-    const resultados = await new BuscadorHibrido(tfidf.buscador, emb.buscador).buscar('x', bruno, 10);
+    const resultados = await new HybridRetriever(tfidf.buscador, emb.buscador).search('x', bruno, 10);
 
     // va-valor e va-operadora empatam (1º num, 2º no outro); va-ferias é 3º nos dois
     const esperado = (1 / (RRF_K + 1) + 1 / (RRF_K + 2)) / (2 / (RRF_K + 1));
@@ -51,16 +51,16 @@ describe('BuscadorHibrido', () => {
     // Antes bastava estar entre os 3 primeiros; com o item em 2º lugar, não há resposta pronta
     const discordam = falso('embeddings', [['va-operadora', 0.95], ['va-valor', 0.9], ['va-ferias', 0.9]]);
 
-    const sim = await new BuscadorHibrido(tfidf.buscador, concordam.buscador).buscar('x', bruno, 5);
-    expect(sim[0]).toMatchObject({ item: { id: 'va-valor' }, aprovado: true });
-    expect(sim.slice(1).every((r) => r.aprovado === false)).toBe(true);
+    const sim = await new HybridRetriever(tfidf.buscador, concordam.buscador).search('x', bruno, 5);
+    expect(sim[0]).toMatchObject({ item: { id: 'va-valor' }, approved: true });
+    expect(sim.slice(1).every((r) => r.approved === false)).toBe(true);
 
-    const nao = await new BuscadorHibrido(tfidf.buscador, discordam.buscador).buscar('x', bruno, 5);
-    expect(nao.every((r) => r.aprovado === false)).toBe(true);
+    const nao = await new HybridRetriever(tfidf.buscador, discordam.buscador).search('x', bruno, 5);
+    expect(nao.every((r) => r.approved === false)).toBe(true);
 
     const tfidfBaixo = falso('tfidf', [['va-valor', 0.5]]);
-    const baixo = await new BuscadorHibrido(tfidfBaixo.buscador, concordam.buscador).buscar('x', bruno, 5);
-    expect(baixo.every((r) => r.aprovado === false)).toBe(true);
+    const baixo = await new HybridRetriever(tfidfBaixo.buscador, concordam.buscador).search('x', bruno, 5);
+    expect(baixo.every((r) => r.approved === false)).toBe(true);
   });
 
   it('camada 7 recebe os 3 primeiros e os seguintes a até MARGEM_TRECHOS do 1º', async () => {
@@ -68,8 +68,8 @@ describe('BuscadorHibrido', () => {
     const ids = ['va-valor', 'va-operadora', 'va-ferias', 'va-modalidade', 'va-segunda-via'];
     const tfidf = falso('tfidf', ids.map((id, i): [string, number] => [id, 0.4 - i * 0.05]));
     const emb = falso('embeddings', ids.map((id, i): [string, number] => [id, 0.95 - i * 0.01]));
-    const resultados = await new BuscadorHibrido(tfidf.buscador, emb.buscador).buscar('x', bruno, 10);
-    expect(resultados.map((r) => r.relevante)).toEqual([true, true, true, true, false]);
+    const resultados = await new HybridRetriever(tfidf.buscador, emb.buscador).search('x', bruno, 10);
+    expect(resultados.map((r) => r.relevant)).toEqual([true, true, true, true, false]);
   });
 
   it('dentroDaMargem: mínimo de 3, margem a partir do 1º e máximo de MAX_TRECHOS', () => {
@@ -86,13 +86,13 @@ describe('BuscadorHibrido', () => {
   ])('%s', async (_caso, scoreTfidf, scoreEmb, relevante) => {
     const tfidf = falso('tfidf', [['va-valor', scoreTfidf]]);
     const emb = falso('embeddings', [['va-valor', scoreEmb]]);
-    const [primeiro] = await new BuscadorHibrido(tfidf.buscador, emb.buscador).buscar('x', bruno, 3);
-    expect(primeiro.relevante).toBe(relevante);
+    const [primeiro] = await new HybridRetriever(tfidf.buscador, emb.buscador).search('x', bruno, 3);
+    expect(primeiro.relevant).toBe(relevante);
   });
 
   it('perfil sem itens não devolve nada', async () => {
     const vazio = falso('tfidf', []);
-    expect(await new BuscadorHibrido(vazio.buscador, falso('embeddings', []).buscador).buscar('x', bruno, 3)).toEqual([]);
+    expect(await new HybridRetriever(vazio.buscador, falso('embeddings', []).buscador).search('x', bruno, 3)).toEqual([]);
   });
 });
 

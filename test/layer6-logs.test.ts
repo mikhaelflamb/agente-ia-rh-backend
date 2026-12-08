@@ -9,7 +9,7 @@ import { normalizarTexto } from '../src/pipeline/normalize.js';
 import { limparControlePerfis } from '../src/pipeline/employee-control.js';
 import { MENSAGEM_OMITIDA, processarMensagem, type SaidaChat } from '../src/pipeline/pipeline.js';
 import { obterOuCriarSessao } from '../src/pipeline/sessions.js';
-import { MemoriaConversa } from '../src/rag/memory.js';
+import { ConversationMemory } from '../src/rag/memory.js';
 import { camposDoLog } from '../src/routes/chat.js';
 
 // Trava de tema da camada 6 e campos do log do chat
@@ -30,8 +30,8 @@ function contextoPara(mensagem: string): Contexto {
     mensagensNoMinuto: 1,
     gerador: new GeradorRoteirizado(),
     ranking: async () => [{ item: vaValor, similaridade: 1 }],
-    limiares: { aprovada: 0.55, gerada: 0.25 },
-    memoria: new MemoriaConversa(),
+    limiares: { approved: 0.55, generated: 0.25 },
+    memoria: new ConversationMemory(),
     rankingComContexto: false,
     custoLlmUsd: 0,
     chamadas: [],

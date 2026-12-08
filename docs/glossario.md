@@ -63,17 +63,34 @@ Referência da migração do código para inglês. Enquanto a migração não te
 | orçamento diário | `dailyBudget` | |
 | gasto | `spent` | `gastoUsd` → `spentUsd`, `gastoHojeUsd` → `spentTodayUsd` |
 | custo | `cost` | `custoUsd` → `costUsd` |
+| gasto do dia (formato salvo) | `DailySpend` | antes `GastoDoDia`; os campos gravados `dia` e `gastoUsd` só mudam na etapa dos dados |
+| dia em São Paulo | `dayInSaoPaulo` | antes `diaEmSaoPaulo` |
+| gasto de hoje / esgotado / zerar / somar | `spentTodayUsd()` / `isExhausted()` / `reset()` / `add()` | métodos de `DailyBudget`; antes `gastoHojeUsd()`, `esgotado()`, `zerar()`, `somar()` |
+| exportar / restaurar | `snapshot()` / `restore()` | métodos de `DailyBudget`; antes `exportar()`, `restaurar()` |
+| ao mudar / limite | `onChange` / `limitUsd` | opções de `DailyBudget`; antes `aoMudar`, `limiteUsd` |
 | mascarar dados pessoais | `maskPersonalData` | |
+| CPF após palavra / CPF completo / CPF parcial | `CPF_AFTER_WORD` / `FULL_CPF` / `PARTIAL_CPF` | regex de `mask.ts`, o conteúdo não muda; antes `CPF_APOS_PALAVRA`, `CPF_COMPLETO`, `CPF_PARCIAL` |
+| data com ano / data curta / telefone | `DATE_WITH_YEAR` / `SHORT_DATE` / `PHONE` | regex de `mask.ts`, o conteúdo não muda; antes `DATA_COM_ANO`, `DATA_CURTA`, `TELEFONE` |
 | sessão / estado da sessão | `session` / `sessionState` | |
 | histórico / troca | `history` / `turn` | |
 | última resposta | `lastAnswer` | |
 | dúvida pendente | `pendingQuestion` | |
 | memória da conversa / resumo / reescrita | `conversationMemory` / `summary` / `rewrite` | |
-| pergunta reescrita | `rewrittenQuestion` | |
+| janela de trocas | `TURN_WINDOW` | antes `JANELA_TROCAS` |
+| resumidor | `Summarizer` | antes `Resumidor` |
+| troca de conteúdo | `isContentTurn` | antes `ehTrocaDeConteudo` |
+| memória da sessão / apagar memória / limpar memórias | `memoryFor` / `deleteMemory` / `clearMemories` | antes `memoriaDa`, `apagarMemoria`, `limparMemorias` |
+| precisa reescrever / reescrever pergunta | `needsRewrite` / `rewriteQuestion` | antes `precisaReescrever`, `reescreverPergunta` |
+| pergunta reescrita | `rewrittenQuestion` | tipo `RewrittenQuestion { question, costUsd }`, antes `PerguntaReescrita { pergunta, custoUsd }` |
 | gerador / roteirizado | `generator` / `scripted` | |
 | modo da LLM | `llmMode` | |
 | chamada ao Claude | `llmCall` | tipos em "Valores" |
 | armazenamento / estado salvo / estado em execução | `storage` / `persistedState` / `runtimeState` | |
+| esquema do estado salvo / estado vazio | `stateSchema` / `emptyState` | antes `estadoSchema`, `estadoVazio`; as chaves gravadas só mudam na etapa dos dados |
+| estado salvo (tipo) | `PersistedState` | antes `EstadoPersistido` |
+| registro do armazenamento | `StorageLogger` | antes `RegistroArmazenamento` |
+| carregar / salvar | `load` / `save` | métodos de `StateStorage` (`load` também em `RuntimeState`); antes `carregar`, `salvar` |
+| aguardar gravações / desligar | `waitForWrites` / `shutdown` | métodos de `RuntimeState`; antes `aguardarGravacoes`, `desligar` |
 | registros (alertas e lacunas) | `records` | |
 
 ## Colaborador e dados de RH
@@ -117,13 +134,25 @@ Referência da migração do código para inglês. Enquanto a migração não te
 | limiar / similaridade | `threshold` / `similarity` | `score` fica |
 | aprovado / relevante | `approved` / `relevant` | marcações do buscador |
 | buscador / busca | `retriever` / `search` | |
+| nome do buscador | `RetrieverName` | antes `NomeBuscador`; valores em "Valores" |
+| resultado da busca | `SearchResult` | antes `ResultadoBusca`; campos `approved` e `relevant` (antes `aprovado` e `relevante`) |
+| limiares do buscador | `Thresholds { approved, generated }` | antes `Limiares { aprovada, gerada }` |
+| registro do buscador | `RetrieverLogger` | antes `Registro` (em `retriever.ts`) |
+| criar buscador | `createRetriever` | antes `criarBuscador` |
+| concordância dos embeddings | `EMBEDDINGS_AGREEMENT` | antes `CONCORDANCIA_EMBEDDINGS` |
 | índice / origem no índice | `index` / `source` | |
+| metadados do item no índice | `ItemMetadata { itemId, topic, audience, source }` | antes `MetadataItem { itemId, tema, publico, origem }`; valores de `source` em "Valores" |
+| documentos do item | `documentsFor` | antes `documentosDo` |
+| índice da busca / criar índice | `SearchIndex` / `createSearchIndex` | antes `Indice`, `criarIndice`; campos `documents` e `durationMs` (antes `documentos` e `duracaoMs`) |
+| embeddings E5 / criar embeddings | `E5Embeddings` / `createEmbeddings` | antes `EmbeddingsE5`, `criarEmbeddings` |
 | híbrido | `hybrid` | |
 | confiança | `confidence` | |
 | itens usados | `usedItems` (API) / `usedItemIds` (saída do Claude) | |
 | item principal | `mainItem` | achado pela camada 6 e passado à 7 |
 | menciona tema / temas mencionados | `mentionsTopic` / `mentionedTopics` | |
 | normalizar / tokenizar | `normalizeText` / `tokenize` | |
+
+**Conversão provisória na busca (etapa 3a):** o buscador já devolve `approved` e `relevant`, mas o tipo `ItemRelevante` (`src/pipeline/search.ts`) ainda usa `aprovado` e `relevante`. Por isso o `pipeline.ts` e o `eval-search.ts` convertem `approved` → `aprovado` e `relevant` → `relevante`. A conversão sai na etapa 3b, quando os tipos do pipeline passarem para o inglês.
 
 ## Temas
 

@@ -1,60 +1,54 @@
 import { copyFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import {
-  estadoSchema,
-  estadoVazio,
-  type ArmazenamentoEstado,
-  type EstadoPersistido,
-  type RegistroArmazenamento,
-} from './storage.js';
+import { emptyState, stateSchema, type PersistedState, type StateStorage, type StorageLogger } from './storage.js';
 
 // Estado em arquivo JSON local. Gravação atômica: escreve no .tmp e renomeia por cima (queda no meio não corrompe).
 // Arquivo ilegível não derruba a API: aviso no log, estado vazio e cópia em .corrompido (só a mais recente).
 
-export class ArmazenamentoArquivo implements ArmazenamentoEstado {
+export class FileStateStorage implements StateStorage {
   constructor(
-    readonly caminho: string,
-    private readonly registro: RegistroArmazenamento = console,
+    readonly path: string,
+    private readonly logger: StorageLogger = console,
   ) {}
 
-  async carregar(): Promise<EstadoPersistido> {
-    let conteudo: string;
+  async load(): Promise<PersistedState> {
+    let content: string;
     try {
-      conteudo = await readFile(this.caminho, 'utf8');
-    } catch (erro) {
+      content = await readFile(this.path, 'utf8');
+    } catch (error) {
       // Primeira subida: ainda não há arquivo
-      if ((erro as NodeJS.ErrnoException).code === 'ENOENT') return estadoVazio();
-      this.registro.warn(`[estado] não foi possível ler ${this.caminho} (${String(erro)}); subindo com estado vazio`);
-      return estadoVazio();
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return emptyState();
+      this.logger.warn(`[estado] não foi possível ler ${this.path} (${String(error)}); subindo com estado vazio`);
+      return emptyState();
     }
 
-    let dados: unknown;
+    let data: unknown;
     try {
-      dados = JSON.parse(conteudo);
+      data = JSON.parse(content);
     } catch {
-      return this.descartar('JSON inválido');
+      return this.discard('JSON inválido');
     }
-    const resultado = estadoSchema.safeParse(dados);
-    if (!resultado.success) return this.descartar('fora do formato');
-    return resultado.data;
+    const result = stateSchema.safeParse(data);
+    if (!result.success) return this.discard('fora do formato');
+    return result.data;
   }
 
-  async salvar(estado: EstadoPersistido): Promise<void> {
-    await mkdir(dirname(this.caminho), { recursive: true });
-    const temporario = `${this.caminho}.tmp`;
-    await writeFile(temporario, JSON.stringify(estado, null, 2), 'utf8');
-    await rename(temporario, this.caminho);
+  async save(state: PersistedState): Promise<void> {
+    await mkdir(dirname(this.path), { recursive: true });
+    const tempPath = `${this.path}.tmp`;
+    await writeFile(tempPath, JSON.stringify(state, null, 2), 'utf8');
+    await rename(tempPath, this.path);
   }
 
   /** Guarda o arquivo ruim em .corrompido (sobrescrevendo o anterior) e devolve o estado vazio */
-  private async descartar(motivo: string): Promise<EstadoPersistido> {
-    const copia = `${this.caminho}.corrompido`;
+  private async discard(reason: string): Promise<PersistedState> {
+    const copyPath = `${this.path}.corrompido`;
     try {
-      await copyFile(this.caminho, copia);
+      await copyFile(this.path, copyPath);
     } catch {
       // Sem a cópia, o aviso ainda sai e a API sobe
     }
-    this.registro.warn(`[estado] ${this.caminho} ${motivo}; cópia em ${copia}, subindo com estado vazio`);
-    return estadoVazio();
+    this.logger.warn(`[estado] ${this.path} ${reason}; cópia em ${copyPath}, subindo com estado vazio`);
+    return emptyState();
   }
 }

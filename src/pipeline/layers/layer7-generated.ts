@@ -102,9 +102,9 @@ export const camada7Gerada: Camada = async (contexto) => {
   }
 
   const { memoria, perguntaReescrita } = contexto;
-  const gerada = await gerador.gerar(mensagem, perfil, candidatos, await memoria.trocas(), {
+  const gerada = await gerador.gerar(mensagem, perfil, candidatos, await memoria.turns(), {
     semNome,
-    resumo: memoria.resumo,
+    resumo: memoria.summary,
     perguntaReescrita,
     listaBeneficios,
   });

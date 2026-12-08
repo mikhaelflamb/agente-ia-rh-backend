@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ehTrocaDeConteudo, JANELA_TROCAS, MemoriaConversa } from '../src/rag/memory.js';
-import { precisaReescrever, reescreverPergunta } from '../src/rag/rewrite.js';
+import { ConversationMemory, isContentTurn, TURN_WINDOW } from '../src/rag/memory.js';
+import { needsRewrite, rewriteQuestion } from '../src/rag/rewrite.js';
 import { GeradorRoteirizado } from '../src/pipeline/generator.js';
 import { normalizarTexto } from '../src/pipeline/normalize.js';
 
@@ -8,40 +8,40 @@ import { normalizarTexto } from '../src/pipeline/normalize.js';
 
 const troca = (i: number) => ({ pergunta: `pergunta ${i}`, respostas: [`resposta ${i}`] });
 
-describe('MemoriaConversa', () => {
+describe('ConversationMemory', () => {
   it('guarda as trocas como mensagens do LangChain', async () => {
-    const memoria = new MemoriaConversa();
-    await memoria.adicionar(troca(1));
-    const mensagens = await memoria.historico.getMessages();
+    const memoria = new ConversationMemory();
+    await memoria.add(troca(1));
+    const mensagens = await memoria.history.getMessages();
     expect(mensagens.map((m) => m.type)).toEqual(['human', 'ai']);
-    expect(await memoria.trocas()).toEqual([troca(1)]);
+    expect(await memoria.turns()).toEqual([troca(1)]);
   });
 
-  it(`sem resumidor, descarta as trocas além da janela de ${JANELA_TROCAS}`, async () => {
-    const memoria = new MemoriaConversa();
-    for (let i = 1; i <= JANELA_TROCAS + 2; i++) expect(await memoria.adicionar(troca(i))).toBe(0);
-    expect((await memoria.trocas()).map((t) => t.pergunta)).toEqual(
-      Array.from({ length: JANELA_TROCAS }, (_, i) => `pergunta ${i + 3}`),
+  it(`sem resumidor, descarta as trocas além da janela de ${TURN_WINDOW}`, async () => {
+    const memoria = new ConversationMemory();
+    for (let i = 1; i <= TURN_WINDOW + 2; i++) expect(await memoria.add(troca(i))).toBe(0);
+    expect((await memoria.turns()).map((t) => t.pergunta)).toEqual(
+      Array.from({ length: TURN_WINDOW }, (_, i) => `pergunta ${i + 3}`),
     );
-    expect(memoria.resumo).toBeUndefined();
+    expect(memoria.summary).toBeUndefined();
   });
 
   it('com resumidor, resume as antigas e soma o custo', async () => {
-    const memoria = new MemoriaConversa();
+    const memoria = new ConversationMemory();
     const resumir = vi.fn(async (trocas: { pergunta: string }[], anterior?: string) => ({
       texto: `${anterior ?? ''}[${trocas.map((t) => t.pergunta).join(', ')}]`,
       custoUsd: 0.001,
     }));
     let custo = 0;
-    for (let i = 1; i <= JANELA_TROCAS + 2; i++) custo += await memoria.adicionar(troca(i), resumir);
+    for (let i = 1; i <= TURN_WINDOW + 2; i++) custo += await memoria.add(troca(i), resumir);
     expect(resumir).toHaveBeenCalledTimes(2);
-    expect(memoria.resumo).toBe('[pergunta 1][pergunta 2]');
+    expect(memoria.summary).toBe('[pergunta 1][pergunta 2]');
     expect(custo).toBeCloseTo(0.002, 10);
-    expect(await memoria.trocas()).toHaveLength(JANELA_TROCAS);
+    expect(await memoria.turns()).toHaveLength(TURN_WINDOW);
   });
 });
 
-describe('ehTrocaDeConteudo', () => {
+describe('isContentTurn', () => {
   const resultado = (extra = {}) => ({ respostas: ['ok'], ...extra });
 
   it.each([
@@ -57,7 +57,7 @@ describe('ehTrocaDeConteudo', () => {
     [8, resultado(), 'como funciona o vale transporte?', true],
     [8, resultado(), 'xpto', false],
   ])('camada %i: %o com "%s" → %s', (camada, r, pergunta, esperado) => {
-    expect(ehTrocaDeConteudo(camada, r, pergunta)).toBe(esperado);
+    expect(isContentTurn(camada, r, pergunta)).toBe(esperado);
   });
 });
 
@@ -73,17 +73,17 @@ describe('reescrita', () => {
     ['qual o valor do vale?', 1, false],
     ['entrei dia 10, quanto recebo?', 0.4, false],
   ])('"%s" (melhor score %s) → %s', (mensagem, score, esperado) => {
-    expect(precisaReescrever(texto(mensagem), score >= 0.25)).toBe(esperado);
+    expect(needsRewrite(texto(mensagem), score >= 0.25)).toBe(esperado);
   });
 
   it('sem chave (roteirizado) não reescreve', async () => {
-    expect(await reescreverPergunta(new GeradorRoteirizado(), 'e quanto custa isso?', [troca(1)])).toBeNull();
+    expect(await rewriteQuestion(new GeradorRoteirizado(), 'e quanto custa isso?', [troca(1)])).toBeNull();
   });
 
   it('sem histórico não chama o gerador', async () => {
     const reescrever = vi.fn();
     const gerador = Object.assign(new GeradorRoteirizado(), { reescrever });
-    expect(await reescreverPergunta(gerador, 'e quanto custa isso?', [])).toBeNull();
+    expect(await rewriteQuestion(gerador, 'e quanto custa isso?', [])).toBeNull();
     expect(reescrever).not.toHaveBeenCalled();
   });
 });

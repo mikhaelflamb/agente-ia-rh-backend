@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ItemBase } from '../domain/types.js';
-import { apagarMemoria, limparMemorias } from '../rag/memory.js';
+import { clearMemories, deleteMemory } from '../rag/memory.js';
 
 // Sessões do simulador, só em memória
 
@@ -46,7 +46,7 @@ function limparExpiradas(agora: number) {
   for (const [id, sessao] of sessoes) {
     if (agora - sessao.ultimoUso.getTime() > EXPIRACAO_MS) {
       sessoes.delete(id);
-      apagarMemoria(id);
+      deleteMemory(id);
     }
   }
 }
@@ -84,14 +84,14 @@ export function registrarTroca(sessao: Sessao, troca: Troca) {
 }
 
 export function apagarSessao(sessaoId: string): boolean {
-  apagarMemoria(sessaoId);
+  deleteMemory(sessaoId);
   return sessoes.delete(sessaoId);
 }
 
 /** Apaga todas as sessões (usado nos testes) */
 export function limparSessoes() {
   sessoes.clear();
-  limparMemorias();
+  clearMemories();
 }
 
 export function obterSessao(sessaoId: string): Sessao | undefined {

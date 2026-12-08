@@ -1,7 +1,7 @@
 import type { FastifyInstance, InjectOptions } from 'fastify';
 import { afterAll, beforeAll, beforeEach, expect } from 'vitest';
 import { buildApp } from '../../src/app.js';
-import { ArmazenamentoMemoria } from '../../src/storage/memory-storage.js';
+import { MemoryStateStorage } from '../../src/storage/memory-storage.js';
 import { buscarPerfil } from '../../src/data/loader.js';
 import { limparControlePerfis } from '../../src/pipeline/employee-control.js';
 import type { GeradorResposta } from '../../src/pipeline/generator.js';
@@ -29,7 +29,7 @@ export function criarAppDeTeste(opcoes: OpcoesAppTeste = {}) {
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    app = await buildApp({ logger: false, gerador: opcoes.gerador, armazenamento: new ArmazenamentoMemoria() });
+    app = await buildApp({ logger: false, gerador: opcoes.gerador, armazenamento: new MemoryStateStorage() });
   });
 
   afterAll(async () => {
@@ -40,7 +40,7 @@ export function criarAppDeTeste(opcoes: OpcoesAppTeste = {}) {
     limparSessoes();
     limparRegistros();
     limparControlePerfis();
-    orcamentoDiario.zerar();
+    orcamentoDiario.reset();
   });
 
   const requisitar = (opcoesInject: InjectOptions) => app.inject(opcoesInject);

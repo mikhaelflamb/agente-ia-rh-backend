@@ -7,7 +7,7 @@ import { mensagens } from '../pipeline/messages.js';
 import { MENSAGEM_OMITIDA, PerfilNaoEncontrado, processarMensagem, type SaidaChat } from '../pipeline/pipeline.js';
 import { listarAlertas, listarLacunas } from '../pipeline/records.js';
 import { apagarSessao, obterSessao } from '../pipeline/sessions.js';
-import { mascararDadosPessoais } from '../security/mask.js';
+import { maskPersonalData } from '../security/mask.js';
 
 const entradaChat = z.object({
   perfilId: z.string().min(1),
@@ -40,7 +40,7 @@ export function camposDoLog(perfilId: string, mensagem: string, saida: SaidaChat
     // Identificação nunca vai para o log; nas demais, mascara antes de cortar (o corte não deixa meio CPF à mostra)
     trecho: saida.mensagemDeIdentificacao
       ? MENSAGEM_OMITIDA
-      : mascararDadosPessoais(mensagem).slice(0, TRECHO_NO_LOG),
+      : maskPersonalData(mensagem).slice(0, TRECHO_NO_LOG),
     camada: saida.camada,
     modoLlm: usouCamada7 ? llm.modo : 'nao-usada',
     ...(usouCamada7 && {

@@ -1,15 +1,15 @@
-import { estadoVazio, type ArmazenamentoEstado, type EstadoPersistido } from './storage.js';
+import { emptyState, type PersistedState, type StateStorage } from './storage.js';
 
 // Estado só em memória: testes e scripts (nada vai para o disco). Guarda uma cópia, como um armazenamento real.
 
-export class ArmazenamentoMemoria implements ArmazenamentoEstado {
-  private estado: EstadoPersistido = estadoVazio();
+export class MemoryStateStorage implements StateStorage {
+  private state: PersistedState = emptyState();
 
-  async carregar(): Promise<EstadoPersistido> {
-    return structuredClone(this.estado);
+  async load(): Promise<PersistedState> {
+    return structuredClone(this.state);
   }
 
-  async salvar(estado: EstadoPersistido): Promise<void> {
-    this.estado = structuredClone(estado);
+  async save(state: PersistedState): Promise<void> {
+    this.state = structuredClone(state);
   }
 }

@@ -11,8 +11,8 @@ export const healthRoutes: FastifyPluginAsync = async (app) => {
     // Sem chave da Anthropic, o simulador usa respostas roteirizadas
     llm: env.ANTHROPIC_API_KEY ? 'claude' : 'roteirizado',
     modelo: env.ANTHROPIC_API_KEY ? env.ANTHROPIC_MODEL : null,
-    gastoHojeUsd: orcamentoDiario.gastoHojeUsd(),
-    orcamentoDiarioUsd: orcamentoDiario.limiteUsd,
+    gastoHojeUsd: orcamentoDiario.spentTodayUsd(),
+    orcamentoDiarioUsd: orcamentoDiario.limitUsd,
     horario: new Date().toISOString(),
   }));
 };

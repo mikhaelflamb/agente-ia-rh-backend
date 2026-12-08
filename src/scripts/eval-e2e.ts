@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 process.env.LLM_LIMITE_POR_MINUTO = '1000';
 
 const { buildApp } = await import('../app.js');
-const { ArmazenamentoMemoria } = await import('../storage/memory-storage.js');
+const { MemoryStateStorage } = await import('../storage/memory-storage.js');
 const { buscarPerfil } = await import('../data/loader.js');
 const { env } = await import('../env.js');
 const { limparControlePerfis } = await import('../pipeline/employee-control.js');
@@ -68,7 +68,7 @@ if (!process.argv.includes('--sim')) {
 }
 
 // Estado em memória: a avaliação não mexe no arquivo do servidor (limparControlePerfis apagaria os bloqueios dele)
-const app = await buildApp({ logger: false, armazenamento: new ArmazenamentoMemoria() });
+const app = await buildApp({ logger: false, armazenamento: new MemoryStateStorage() });
 
 async function enviar(perfilId: string, mensagem: string, sessaoId?: string): Promise<SaidaChat> {
   const resposta = await app.inject({ method: 'POST', url: '/api/chat', payload: { perfilId, mensagem, sessaoId } });
@@ -177,7 +177,7 @@ const linhas = [
 
 const relatorio = linhas.join('\n');
 console.log(relatorio);
-console.log(`\nGasto do dia registrado no orçamento: US$ ${orcamentoDiario.gastoHojeUsd().toFixed(6)}`);
+console.log(`\nGasto do dia registrado no orçamento: US$ ${orcamentoDiario.spentTodayUsd().toFixed(6)}`);
 
 const indiceSalvar = process.argv.indexOf('--salvar');
 if (indiceSalvar !== -1) {

@@ -6,7 +6,7 @@ import { GeradorClaude, type ModeloChat } from './claude-generator.js';
 import { ehConducao, TEMA_CONDUCAO } from './conversation.js';
 import { mensagens } from './messages.js';
 import { normalizarTexto } from './normalize.js';
-import { OrcamentoDiario } from './budget.js';
+import { DailyBudget } from './budget.js';
 import type { Troca } from './sessions.js';
 
 export type ModoLlm = 'claude' | 'roteirizado' | 'fallback' | 'orcamento-esgotado';
@@ -128,7 +128,7 @@ export class GeradorRoteirizado implements GeradorResposta {
 }
 
 /** Gasto do dia com o Claude, compartilhado pelo processo */
-export const orcamentoDiario = new OrcamentoDiario(env.LLM_ORCAMENTO_DIARIO_USD);
+export const orcamentoDiario = new DailyBudget(env.LLM_ORCAMENTO_DIARIO_USD);
 
 /** Claude quando houver ANTHROPIC_API_KEY; senão, o roteirizado */
 export function criarGerador(): GeradorResposta {
