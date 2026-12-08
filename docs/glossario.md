@@ -276,7 +276,7 @@ Ficam: `dev`, `build`, `start`, `lint`, `typecheck`, `test`, `test:rag`.
 
 | Português | Código |
 |---|---|
-| `src/esteira/` | `src/pipeline/` (`pipeline.ts` → `index.ts`) |
+| `src/esteira/` | `src/pipeline/` (`pipeline.ts` mantém o nome: `src/pipeline/pipeline.ts`) |
 | `src/esteira/camadas/camada1-controle.ts` ... `camada8-sem-certeza.ts` | `src/pipeline/layers/layer1-control.ts`, `layer2-identification.ts`, `layer3-human-agent.ts`, `layer4-commands.ts`, `layer5-safety.ts`, `layer6-approved.ts`, `layer7-generated.ts`, `layer8-uncertain.ts` |
 | `busca`, `contexto`, `controle-perfil`, `conversa`, `gerador`, `gerador-claude` | `search`, `context`, `employee-control`, `conversation`, `generator`, `claude-generator` |
 | `listas-seguranca`, `mensagens`, `normalizar`, `orcamento`, `prompt-sistema`, `registros`, `sessoes` | `safety-lists`, `messages`, `normalize`, `budget`, `system-prompt`, `records`, `sessions` |
@@ -285,7 +285,7 @@ Ficam: `dev`, `build`, `start`, `lint`, `typecheck`, `test`, `test:rag`.
 | `src/data/perfis.json`, `temas.json` | `src/data/employees.json`, `topics.json` (`base.json` fica) |
 | `src/armazenamento/armazenamento.ts`, `arquivo.ts`, `memoria.ts`, `estado-runtime.ts` | `src/storage/storage.ts`, `file-storage.ts`, `memory-storage.ts`, `runtime-state.ts` |
 | `src/seguranca/mascarar.ts` | `src/security/mask.ts` |
-| `src/rag/buscador.ts`, `indice.ts`, `memoria.ts`, `reescrita.ts` | `src/rag/retriever.ts`, `index.ts`, `memory.ts`, `rewrite.ts` (`embeddings.ts` fica) |
+| `src/rag/buscador.ts`, `indice.ts`, `memoria.ts`, `reescrita.ts` | `src/rag/retriever.ts`, `search-index.ts`, `memory.ts`, `rewrite.ts` (`embeddings.ts` fica) |
 | `src/erros.ts` | `src/errors.ts` |
 | `src/routes/base.ts` | `src/routes/knowledge-base.ts` (colaboradores, temas e base num só arquivo, por enquanto) |
 | `src/scripts/avaliar-busca.ts`, `avaliar-ponta-a-ponta.ts`, `teste-claude.ts` | `eval-search.ts`, `eval-e2e.ts`, `claude-smoke-test.ts` |

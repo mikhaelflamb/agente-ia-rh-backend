@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buscarPerfil } from '../src/data/carregar.js';
-import type { PerfilCadastrado } from '../src/dominio/tipos.js';
-import { TEMAS_SEM_LACUNA } from '../src/esteira/conversa.js';
-import { saidaFerramenta } from '../src/esteira/gerador-claude.js';
-import { PROMPT_SISTEMA } from '../src/esteira/prompt-sistema.js';
-import { montarGeradorFalso } from './helpers/chat-falso.js';
+import { buscarPerfil } from '../src/data/loader.js';
+import type { PerfilCadastrado } from '../src/domain/types.js';
+import { TEMAS_SEM_LACUNA } from '../src/pipeline/conversation.js';
+import { saidaFerramenta } from '../src/pipeline/claude-generator.js';
+import { PROMPT_SISTEMA } from '../src/pipeline/system-prompt.js';
+import { montarGeradorFalso } from './helpers/fake-chat.js';
 
 // Rede de segurança da migração para inglês: o prompt de sistema (em português) precisa citar os nomes que o esquema usa.
 // O Claude só devolve a saída certa se o prompt chamar a ferramenta, os campos e os temas internos pelos mesmos nomes.

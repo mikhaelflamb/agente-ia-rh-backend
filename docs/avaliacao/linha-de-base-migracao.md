@@ -8,23 +8,23 @@ Referência para conferir, a cada etapa da migração (ver [glossário](../gloss
 | --- | --- |
 | Commit de partida | `0caf00c` (Merge pull request #1, `feature/etapa-0-trabalho-pendente`) |
 | Etapa | 1: glossário, regra de idioma no CLAUDE.md e redes de segurança, sem renomear código |
-| Data da medição | ____/____/______ |
-| Quem mediu | ______________________ |
+| Data da medição | 08/12/2026 |
+| Quem mediu | Mikhael Maia |
 
 ## Testes
 
-As contagens de "antes" são do código no commit de partida, sem os testes novos da etapa 1. No levantamento de 08/12/2026, a saída foi de 347 testes em 25 arquivos no `npm test` e de 209 testes em 15 arquivos no `npm run test:rotas`. Confirme com a contagem da sua máquina.
+As contagens de "antes" são do código no commit de partida, sem os testes novos da etapa 1, conforme o levantamento de 08/12/2026.
 
 | Comando | Antes da etapa 1 | Depois da etapa 1 | Resultado |
 | --- | --- | --- | --- |
-| `npm run typecheck` | — | — | ______ (sem erros?) |
-| `npm run lint` | — | — | ______ (sem erros?) |
-| `npm test` | ____ testes / ____ arquivos | ____ testes / ____ arquivos | ______ (todos passaram?) |
-| `npm run test:rotas` | ____ testes / ____ arquivos | ____ testes / ____ arquivos | ______ (todos passaram?) |
+| `npm run typecheck` | — | — | Sem erros |
+| `npm run lint` | — | — | Sem erros |
+| `npm test` | 347 testes / 25 arquivos | 399 testes / 29 arquivos | Todos passaram |
+| `npm run test:rotas` | 209 testes / 15 arquivos | 244 testes / 16 arquivos | Todos passaram |
 
-Testes novos da etapa 1:
+Testes novos da etapa 1 (52 no total):
 
-- `test/rotas/api-contract.test.ts`: conjunto exato de chaves de cada resposta da API, como ela devolve hoje (em português).
+- `test/routes/api-contract.test.ts`: conjunto exato de chaves de cada resposta da API, como ela devolve hoje (em português).
 - `test/prompt-contract.test.ts`: o prompt de sistema cita a ferramenta, os campos da saída e os temas internos.
 - `test/env-example.test.ts`: o `.env.example` tem as mesmas variáveis do `env.ts`.
 - `test/legacy-env.test.ts`: aviso de nomes antigos de variáveis de ambiente.
@@ -35,16 +35,16 @@ Relatório completo: [linha-de-base-busca.md](linha-de-base-busca.md), gerado co
 
 Números registrados antes da migração (coluna "Depois" de [margem-trechos.md](margem-trechos.md), rodada de 26/10/2026), para comparar:
 
-| Métrica | Registrado (26/10/2026) | Medido na etapa 1 | Igual? |
+| Métrica | Registrado (26/10/2026) | Medido na etapa 1 (08/12/2026) | Igual? |
 | --- | --- | --- | --- |
-| hit@1 (com resposta) | 71/75 (94,7%) | ________ | ____ |
-| hit@3 (com resposta) | 74/75 (98,7%) | ________ | ____ |
-| Item certo entre os trechos enviados (camada 7 recebe) | 73/75 (97,3%) | ________ | ____ |
-| Sem resposta abaixo do limiar de geração | 9/19 (47,4%) | ________ | ____ |
-| Resposta aprovada (camada 6) com o item certo | 22 | ________ | ____ |
-| Resposta aprovada (camada 6) com o item errado | 0 | ________ | ____ |
+| hit@1 (com resposta) | 71/75 (94,7%) | 71/75 (94,7%) | Sim |
+| hit@3 (com resposta) | 74/75 (98,7%) | 74/75 (98,7%) | Sim |
+| Item certo entre os trechos enviados (camada 7 recebe) | 73/75 (97,3%) | 73/75 (97,3%) | Sim |
+| Sem resposta abaixo do limiar de geração | 9/19 (47,4%) | 9/19 (47,4%) | Sim |
+| Resposta aprovada (camada 6) com o item certo | 22 | 22 | Sim |
+| Resposta aprovada (camada 6) com o item errado | 0 | 0 | Sim |
 
-Se algum número for diferente do registrado, a etapa 1 não pode seguir: a etapa não muda a busca, então a diferença vem de outro lugar (base, índice, modelo de embeddings ou ambiente) e precisa ser explicada antes.
+Se algum número for diferente do registrado, a etapa não pode seguir: a migração não muda a busca, então a diferença vem de outro lugar (base, índice, modelo de embeddings ou ambiente) e precisa ser explicada antes.
 
 Nas etapas seguintes, compare também a tabela "Todas as perguntas" do relatório, linha a linha (mesmo item em 1º lugar e mesma marcação em cada pergunta).
 

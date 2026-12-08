@@ -14,12 +14,12 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --reporter=verbose",
-    "teste:claude": "tsx src/scripts/teste-claude.ts",
-    "test:rotas": "vitest run test/rotas --reporter=verbose",
+    "teste:claude": "tsx src/scripts/claude-smoke-test.ts",
+    "test:rotas": "vitest run test/routes --reporter=verbose",
     "test:cobertura": "vitest run --coverage",
-    "avaliar:busca": "tsx src/scripts/avaliar-busca.ts",
+    "avaliar:busca": "tsx src/scripts/eval-search.ts",
     "test:rag": "vitest run --config vitest.rag.config.ts --reporter=verbose",
-    "avaliar:ponta-a-ponta": "tsx src/scripts/avaliar-ponta-a-ponta.ts"
+    "avaliar:ponta-a-ponta": "tsx src/scripts/eval-e2e.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.137.0",

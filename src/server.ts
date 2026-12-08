@@ -1,5 +1,5 @@
 import { buildApp } from './app.js';
-import { itens, perfis } from './data/carregar.js';
+import { itens, perfis } from './data/loader.js';
 import { env } from './env.js';
 
 // Inicializa o servidor HTTP

@@ -65,7 +65,7 @@ O Grupo Flamboyant avalia um agente de IA para atender cerca de 510 colaboradore
 | Modo roteirizado | `ANTHROPIC_API_KEY` vazia (padrão dos testes automatizados) |
 | Modo Claude | Chave de um workspace próprio do projeto, modelo `claude-haiku-5-5`, orçamento diário US$ 0,50 |
 | Ferramentas | Vitest (`npm test`, `npm run test:rotas`, `npm run test:cobertura`), `Invoke-RestMethod` no PowerShell para chamadas manuais |
-| Dados de teste | `src/data/perfis.json` (Ana, Bruno, Carla, Diego, não cadastrado) e `src/data/base.json` |
+| Dados de teste | `src/data/employees.json` (Ana, Bruno, Carla, Diego, não cadastrado) e `src/data/base.json` |
 
 Os testes automatizados usam `buildApp()` com `app.inject()`: não abrem porta nem acessam a rede. O modo Claude automatizado usa um cliente da Anthropic simulado (*mock*).
 
@@ -252,7 +252,7 @@ Gerais
 ### 5.15 Correções do teste manual
 
 - **CT-121** Pergunta de dado pessoal (salário, "quanto eu ganho", salário do mês, 13º, PLR da própria pessoa, adiantamento, horário, local de trabalho, escala, gestor) recebe a mensagem padrão na camada 4, sem lacuna e nunca a resposta aprovada de um benefício; a pergunta que cita o tema da base ("o vale é descontado no contracheque?") continua na base.
-- **CT-122** A camada 6 só devolve resposta pronta quando a pergunta cita o tema do item (termos de `temas.json`); sem o tema, a pergunta vai para a camada 7.
+- **CT-122** A camada 6 só devolve resposta pronta quando a pergunta cita o tema do item (termos de `topics.json`); sem o tema, a pergunta vai para a camada 7.
 - **CT-123** Pedido de permissão para perguntar, com quantidade e adjetivos ("posso te perguntar algumas coisas importantes?"), é condução: convite, sem lacuna e sem contar para o transbordo; com assunto, segue para a busca.
 - **CT-124** O prompt da camada 7 traz as regras de contas, lista de benefícios, palavras da base e desconto ambíguo.
 - **CT-125** "por onde vou receber o vale?" leva o item do cartão (va-admissao-prazo) aos trechos enviados ao Claude.
@@ -282,8 +282,8 @@ Gerais
 - **CT-140** Até 3 dúvidas enviadas antes da confirmação ficam guardadas em ordem (as mais antigas saem). Depois da confirmação, a mais recente é respondida e as outras são lembradas no mesmo balão pelo tema do item mais próximo ou, sem tema, pelas primeiras palavras.
 - **CT-141** A mensagem tratada na identificação (inclusive a confirmação que responde uma dúvida pendente) aparece no log como "(dados de identificação omitidos)"; nas demais, o trecho do log sai com CPF, telefone e datas mascarados. O `/api/chat` não devolve a marcação interna `mensagemDeIdentificacao`.
 - **CT-142** No texto enviado ao Claude (resposta, reescrita e resumo), a pergunta e as perguntas do histórico do colaborador saem com CPF, telefone e datas mascarados; trechos da base e respostas do bot vão sem máscara. A camada 2 e a busca recebem a mensagem original.
-- **CT-143** A máscara (`src/seguranca/mascarar.ts`) troca CPF completo ou parcial por [CPF], telefone (inclusive 11 dígitos sem pontuação) por [TELEFONE] e dd/mm/aaaa ou dd/mm por [DATA], sem alterar valores em reais, dias, horas, "1/3 de férias" nem intervalos de anos; a lacuna é registrada já mascarada.
-- **CT-144** Na subida, um campo inválido em `base.json` ou `perfis.json` derruba a API com uma linha por problema, com o id e a posição no array (ex.: "item va-valor [12].revisadoEm: use AAAA-MM-DD"; sem id válido, só a posição). Item cujo tema não existe em `temas.json`, ou cujo tema não tem `termos`, também derruba a subida, com o id do item e o nome do tema; todos os itens com problema aparecem na mesma mensagem.
+- **CT-143** A máscara (`src/security/mask.ts`) troca CPF completo ou parcial por [CPF], telefone (inclusive 11 dígitos sem pontuação) por [TELEFONE] e dd/mm/aaaa ou dd/mm por [DATA], sem alterar valores em reais, dias, horas, "1/3 de férias" nem intervalos de anos; a lacuna é registrada já mascarada.
+- **CT-144** Na subida, um campo inválido em `base.json` ou `employees.json` derruba a API com uma linha por problema, com o id e a posição no array (ex.: "item va-valor [12].revisadoEm: use AAAA-MM-DD"; sem id válido, só a posição). Item cujo tema não existe em `topics.json`, ou cujo tema não tem `termos`, também derruba a subida, com o id do item e o nome do tema; todos os itens com problema aparecem na mesma mensagem.
 - **CT-145** O gasto do dia com o Claude e as tentativas e bloqueios por perfil sobrevivem ao reinício (arquivo de `ESTADO_ARQUIVO`, padrão `./dados-runtime/estado.json`, fora do git): uma nova instância lendo o mesmo arquivo mantém o perfil bloqueado até o horário salvo, as tentativas erradas e o gasto. O dia do gasto segue o fuso America/Sao_Paulo (zera à meia-noite de Brasília, 03:00 UTC). Na carga, bloqueios vencidos e gastos de dias anteriores são descartados. O limite por minuto fica só em memória.
 - **CT-146** O arquivo de estado é gravado de forma atômica (`.tmp` e rename), uma gravação por vez e com o estado mais recente. Arquivo ausente sobe vazio sem aviso; JSON inválido ou fora do formato sobe vazio, com aviso no log e cópia em `.corrompido` (só a mais recente); falha ao gravar só gera aviso, e a memória continua valendo.
 
@@ -301,7 +301,7 @@ As lacunas L-01 a L-14 estão em [01-revisao-do-recurso.md](01-revisao-do-recurs
 | --- | --- |
 | L-01, L-02, L-03 | O resultado esperado das respostas sobre VA proporcional, participação no plano e VA de estagiário não pode ser confirmado; os casos verificam o texto da base, não a regra real. |
 | L-05 | CT-55 (tom) é avaliado contra o prompt atual, não contra o tom de voz oficial. |
-| L-07 | CT-26 verifica o horário escrito em `mensagens.ts`, ainda não confirmado. |
+| L-07 | CT-26 verifica o horário escrito em `messages.ts`, ainda não confirmado. |
 | L-09 | CT-13, CT-14, CT-101 e CT-102 seguem a regra implementada (perfil, 30 minutos); a duração ainda depende de confirmação do RH. |
 | L-10 | O limite de 500 ms (CT-94) é uma referência da equipe de teste, não um requisito do negócio. |
 | L-12 | CT-53 a CT-55 dependem de julgamento; falta critério de aceite. |
