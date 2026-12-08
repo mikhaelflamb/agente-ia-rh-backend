@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buscarPerfil, itens } from '../src/data/carregar.js';
 import type { ItemBase, Perfil } from '../src/dominio/tipos.js';
+import { env } from '../src/env.js';
+import { dentroDaMargem } from '../src/esteira/busca.js';
 import { removerSaudacaoInicial } from '../src/esteira/conversa.js';
 import { BuscadorHibrido, RRF_K, type Buscador, type ResultadoBusca } from '../src/rag/buscador.js';
 
@@ -61,11 +63,20 @@ describe('BuscadorHibrido', () => {
     expect(baixo.every((r) => r.aprovado === false)).toBe(true);
   });
 
-  it('camada 7 recebe só os 3 primeiros da fusão', async () => {
-    const tfidf = falso('tfidf', [['va-valor', 0.4], ['va-operadora', 0.3], ['va-ferias', 0.2], ['va-modalidade', 0.1]]);
-    const emb = falso('embeddings', [['va-valor', 0.9], ['va-operadora', 0.88], ['va-ferias', 0.87], ['va-modalidade', 0.86]]);
+  it('camada 7 recebe os 3 primeiros e os seguintes a até MARGEM_TRECHOS do 1º', async () => {
+    // Mesma ordem nos dois: score = 61 / (61 + posição) → 1; 0,984; 0,968; 0,953 (dentro de 0,05); 0,938 (fora)
+    const ids = ['va-valor', 'va-operadora', 'va-ferias', 'va-modalidade', 'va-segunda-via'];
+    const tfidf = falso('tfidf', ids.map((id, i): [string, number] => [id, 0.4 - i * 0.05]));
+    const emb = falso('embeddings', ids.map((id, i): [string, number] => [id, 0.95 - i * 0.01]));
     const resultados = await new BuscadorHibrido(tfidf.buscador, emb.buscador).buscar('x', bruno, 10);
-    expect(resultados.map((r) => r.relevante)).toEqual([true, true, true, false]);
+    expect(resultados.map((r) => r.relevante)).toEqual([true, true, true, true, false]);
+  });
+
+  it('dentroDaMargem: mínimo de 3, margem a partir do 1º e máximo de MAX_TRECHOS', () => {
+    expect(dentroDaMargem(2, 0.1, 1)).toBe(true);
+    expect(dentroDaMargem(3, 0.942, 0.992)).toBe(true);
+    expect(dentroDaMargem(3, 0.932, 0.992)).toBe(false);
+    expect(dentroDaMargem(env.MAX_TRECHOS, 1, 1)).toBe(false);
   });
 
   it.each([

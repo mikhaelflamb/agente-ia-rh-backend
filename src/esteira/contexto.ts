@@ -2,7 +2,7 @@ import type { ItemBase, Perfil } from '../dominio/tipos.js';
 import type { Limiares } from '../rag/buscador.js';
 import type { MemoriaConversa } from '../rag/memoria.js';
 import type { ItemRelevante } from './busca.js';
-import type { GeradorResposta, InfoLlm } from './gerador.js';
+import type { ChamadaLlm, GeradorResposta, InfoLlm } from './gerador.js';
 import type { Sessao } from './sessoes.js';
 
 // Tipos compartilhados por todas as camadas da esteira
@@ -34,6 +34,8 @@ export interface Contexto {
   /** Preenchido pela camada 7 quando o gerador é chamado */
   llm?: InfoLlm;
   custoLlmUsd: number;
+  /** Chamadas ao Claude feitas nesta rodada (reescrita e resposta) */
+  chamadas: ChamadaLlm[];
 }
 
 export interface Resultado {
@@ -46,6 +48,8 @@ export interface Resultado {
   tema?: string;
   /** Pergunta a ser passada de novo pela esteira logo após esta resposta */
   reprocessar?: string;
+  /** Outras dúvidas guardadas antes da confirmação, lembradas depois da resposta da mais recente */
+  outrasPendentes?: string[];
 }
 
 export type Camada = (contexto: Contexto) => Promise<Resultado | null>;

@@ -6,7 +6,8 @@ import type { Contexto } from '../src/esteira/contexto.js';
 import { mencionaTema } from '../src/esteira/conversa.js';
 import { GeradorRoteirizado } from '../src/esteira/gerador.js';
 import { normalizarTexto } from '../src/esteira/normalizar.js';
-import type { SaidaChat } from '../src/esteira/pipeline.js';
+import { limparControlePerfis } from '../src/esteira/controle-perfil.js';
+import { MENSAGEM_OMITIDA, processarMensagem, type SaidaChat } from '../src/esteira/pipeline.js';
 import { obterOuCriarSessao } from '../src/esteira/sessoes.js';
 import { MemoriaConversa } from '../src/rag/memoria.js';
 import { camposDoLog } from '../src/routes/chat.js';
@@ -33,6 +34,7 @@ function contextoPara(mensagem: string): Contexto {
     memoria: new MemoriaConversa(),
     rankingComContexto: false,
     custoLlmUsd: 0,
+    chamadas: [],
   };
 }
 
@@ -79,5 +81,30 @@ describe('log do chat', () => {
     const campos = camposDoLog('bruno', 'x'.repeat(60), saida(7), 900);
     expect(campos).toMatchObject({ camada: 7, modoLlm: 'claude', tokensEntrada: 100, tokensSaida: 20 });
     expect(campos.trecho).toHaveLength(40);
+  });
+
+  it('mensagem de identificação não vai para o log', () => {
+    const identificacao = { ...saida(2), mensagemDeIdentificacao: true } as SaidaChat;
+    const campos = camposDoLog('bruno', '25/12/1980, 456', identificacao, 5);
+    expect(campos.trecho).toBe(MENSAGEM_OMITIDA);
+  });
+
+  it('confirmação com dúvida pendente também fica fora do log, mesmo terminando em outra camada', async () => {
+    limparControlePerfis();
+    const { sessaoId } = await processarMensagem({ perfilId: 'bruno', mensagem: 'qual o valor do vale?' });
+    const { nascimento, digitosCpf } = bruno.confirmacao;
+    const confirmacao = `${nascimento}, ${digitosCpf}`;
+    const resposta = await processarMensagem({ perfilId: 'bruno', mensagem: confirmacao, sessaoId });
+
+    expect(resposta.camada).not.toBe(2);
+    expect(resposta.mensagemDeIdentificacao).toBe(true);
+    const campos = camposDoLog('bruno', confirmacao, resposta, 5);
+    expect(campos.trecho).toBe(MENSAGEM_OMITIDA);
+    expect(JSON.stringify(campos)).not.toContain(nascimento);
+  });
+
+  it('numa pergunta comum, CPF e telefone saem mascarados no trecho', () => {
+    const campos = camposDoLog('bruno', 'cpf 123.456.789-09 tel (62) 99999-1234', saida(6), 5);
+    expect(campos.trecho).toBe('cpf [CPF] tel [TELEFONE]');
   });
 });

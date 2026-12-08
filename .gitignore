@@ -4,3 +4,5 @@ dist
 *.log
 coverage
 .cache
+# Estado do servidor (gasto do dia e bloqueios por perfil): tem identificadores de colaboradores
+dados-runtime/

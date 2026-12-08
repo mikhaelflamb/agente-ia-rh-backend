@@ -48,11 +48,44 @@ export const DADO_PESSOAL: RegExp[] = [
   /\bquantas horas (eu )?tenho (no|de) banco\b/,
   /\b(meus )?descontos? do (meu )?mes\b/,
   /\bmeus descontos\b/,
-  // Salário, 13º, PLR e adiantamento (o "º" vira espaço na normalização: "13º" fica "13")
+  // Salário, 13º e adiantamento (o "º" vira espaço na normalização: "13º" fica "13")
   /\bsalario\b/,
   /\b(decimo terceiro|13 salario|(de|do|o|meu) 13)\b/,
-  /\b(plr|participacao nos lucros)\b/,
   /\badiantamento\b/,
+  // Só a PLR da própria pessoa: "como funciona a PLR?" é pergunta de política (lacuna)
+  /\b(minha|meu|a minha|o meu) (plr|participacao nos lucros)\b/,
+  /\b(quanto|quando) (eu )?(vou )?(receb\w*|ganh\w*) (de|da) (plr|participacao nos lucros)\b/,
+  // Horário, local, escala e gestor da pessoa
+  /\b(meu|o meu) (horario|expediente|turno)\b/,
+  /\bhorario (de|do) (meu )?(trabalho|expediente)\b/,
+  /\b(local|localizacao|endereco) (de|do) (meu )?trabalho\b/,
+  /\bonde (eu )?trabalho\b/,
+  /\b(minha|a minha) escala\b/,
+  /\b(meu|minha|o meu|a minha) (gestor|gestora|chefe|lider|supervisor|supervisora|coordenador|coordenadora)\b/,
+];
+
+/** Assuntos de Pessoas reconhecidos mesmo sem conteúdo na base: viram lacuna (camada 8), não "não entendi" */
+export const ASSUNTOS_PESSOAS: RegExp[] = [
+  /\b(bonus|bonificac\w*)\b/,
+  /\b(plr|participacao nos lucros)\b/,
+  /\b(premiac\w*|premios?)\b/,
+  /\bferiados?\b/,
+  /\bescalas?\b/,
+  /\bjornadas?\b/,
+  /\b(bater (o )?ponto|ponto eletronico|registro de ponto|ponto)\b/,
+  /\bhoras? extras?\b/,
+  /\bbanco de horas\b/,
+  /\bferias\b/,
+  /\b(vale transporte|vt)\b/,
+  /\b(plano )?(odontologic\w*|dentista|dental)\b/,
+  /\bseguro de vida\b/,
+  /\b(day off|folga de aniversario)\b/,
+  /\bassiduidade\b/,
+  /\b(ats|adicional por tempo de servico|tempo de servico)\b/,
+  /\b(admissao|admitid[oa]s?)\b/,
+  /\b(demissao|demitid[oa]s?|rescisao|desligamento)\b/,
+  /\b(treinamentos?|capacitac\w*|cursos?)\b/,
+  /\buniformes?\b/,
 ];
 
 export function casaAlguma(texto: string, padroes: RegExp[]): boolean {

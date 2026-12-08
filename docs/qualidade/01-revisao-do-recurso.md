@@ -25,9 +25,9 @@ Os dados são fictícios: 5 perfis (`ana`, `bruno`, `carla`, `diego` e `nao-cada
 
 | Camada | Comportamento observado no código |
 | --- | --- |
-| 1. Recepção e controle | Recusa mensagem vazia (só espaços), com mais de 500 caracteres ou acima de 10 mensagens no último minuto do perfil (em qualquer sessão). Responde com orientação e não registra nada. |
-| 2. Identificação | Número não cadastrado é bloqueado. Para o cadastrado, a 1ª mensagem pede data de nascimento e 3 primeiros dígitos do CPF. A dúvida enviada antes da confirmação fica pendente e é respondida no mesmo balão da confirmação. Mensagem que não parece confirmação não consome tentativa. As confirmações erradas se acumulam por perfil. Na 3ª, o perfil fica bloqueado por `BLOQUEIO_MINUTOS` (padrão 30) em todas as sessões e um alerta `identificacao` é registrado com os dígitos mascarados. Enquanto bloqueado, qualquer mensagem do perfil recebe só a mensagem de bloqueio. |
-| 3. Atendimento humano ativo | Com a sessão em `com-atendente`, o bot não responde dúvidas. Só a 1ª mensagem depois da transferência recebe o aviso de encaminhamento; as seguintes voltam com `respostas: []`. Se o atendente já respondeu, nem o aviso aparece. Ofensa e burla geram alerta, mas a mensagem segue para o atendente. "encerrar atendimento" devolve a conversa ao bot. |
+| 1. Recepção e controle | Recusa mensagem vazia (só espaços), com mais de 500 caracteres ou acima de `LIMITE_POR_MINUTO` (padrão 20) mensagens no último minuto do perfil (em qualquer sessão; as do modo atendente não contam). Com o atendente ativo, não responde nada. Responde com orientação e não registra nada. |
+| 2. Identificação | Número não cadastrado é bloqueado. Para o cadastrado, a 1ª mensagem pede data de nascimento e 3 primeiros dígitos do CPF. Até 3 dúvidas enviadas antes da confirmação ficam pendentes; a mais recente é respondida no mesmo balão da confirmação e as outras são lembradas pelo tema. Mensagem que não parece confirmação não consome tentativa. As confirmações erradas se acumulam por perfil. Na 3ª, o perfil fica bloqueado por `BLOQUEIO_MINUTOS` (padrão 30) em todas as sessões e um alerta `identificacao` é registrado com os dígitos mascarados. Enquanto bloqueado, qualquer mensagem do perfil recebe só a mensagem de bloqueio. |
+| 3. Atendimento humano ativo | Com a sessão em `com-atendente`, o bot não responde dúvidas. Toda mensagem do colaborador é encaminhada com `respostas: []`, sem aviso, mesmo acima do limite por minuto (que só registra um aviso no log). Ofensa e burla geram alerta, mas a mensagem segue para o atendente. "encerrar atendimento" devolve a conversa ao bot. |
 | 4. Comandos e mensagens padrão | Saudação, agradecimento, frases de condução ("tenho outra dúvida"), ciência ("ok", "entendi"), pedido de atendente (transbordo), "sair" (apaga a sessão) e pedido de dado pessoal (salário, holerite, saldo de férias, banco de horas, descontos do mês). A resposta de dado pessoal só vale quando nenhum item da base passa do `LIMIAR_APROVADA`. |
 | 5. Filtro de segurança | Ofensa ou assédio (alerta `conduta`), burla (alerta `burla`) e fora de escopo (esportes, entretenimento, notícias, clima, política, receitas) sem alerta e sem lacuna. |
 | 6. Respostas aprovadas | Busca TF-IDF entre os itens liberados para o perfil. Com similaridade a partir de 0,55, devolve a resposta aprovada com uma abertura pelo nome. Item sensível faz transbordo. Pergunta com dados do próprio colaborador (números, datas, "eu entrei", "no meu caso") ou continuação da conversa passa para a camada 7. |
@@ -74,6 +74,26 @@ Outras correções:
 - a condução reconhece pedidos de permissão com quantidade e adjetivos ("posso te perguntar algumas coisas importantes?");
 - o prompt tem 4 regras novas (contas entre valores de naturezas diferentes, lista de benefícios, palavras da base, desconto ambíguo);
 - `modoLlm` só aparece no log quando a camada 7 é usada.
+
+### 2.3.5 Correções do segundo teste manual
+
+Segundo teste manual com o perfil Bruno (26/10/2026):
+- **Perguntas compostas:** pergunta que cita 2 ou mais temas ou pede conta ("somado", "soma", "total", "junto", "mais", "diferença") não recebe resposta pronta e vai para a camada 7 (`ehPerguntaComposta`). Termos genéricos ("operadora", "cartão", "benefício", "seguradora") não contam como segundo tema: "qual a operadora do vale?" continua com resposta pronta. Na camada 7, o melhor item de cada tema citado vai na frente dos trechos.
+- **Sem informação × não entendi:**
+  - "Não entendi" ficou só para mensagens sem sentido identificável ("hmm", letras soltas).
+  - Pergunta clara, ou que cita um assunto de Pessoas reconhecido (`ASSUNTOS_PESSOAS` em `listas-seguranca.ts`: bônus, PLR, feriado, escala, jornada, ponto, hora extra, férias, vale transporte, odontológico, seguro de vida, day off, assiduidade, ATS, admissão, demissão, treinamento, uniforme...), recebe "ainda não tenho essa informação", vira lacuna e conta para o transbordo.
+  - Assunto reconhecido sem tema da base (o termo do assunto sai antes: "vale transporte" não conta como o tema do vale) vai direto para a camada 8, sem resposta pronta e sem chamar o gerador.
+- **Dado pessoal:** a lista ganhou horário, local de trabalho, escala e gestor da pessoa. A PLR passou a ser dado pessoal só quando é da própria pessoa ("minha PLR"). "Como funciona a PLR?" vira lacuna.
+- **Lista de benefícios:** "quais benefícios eu tenho?" e variações são resolvidas na camada 7 sem busca. Vai um trecho por tema liberado para o perfil, o de público mais específico (ex.: o plano do nível da pessoa). O roteirizado cita cada tema com a primeira frase da resposta aprovada e lembra que a lista completa é confirmada com o DP.
+- **Aberturas da camada 6:** saiu "Boa pergunta, <nome>.".
+- **Log:** quando a camada 7 chama o gerador e a resposta é descartada (camada 8), o log registra `modoLlm` e os tokens (`llmUsada` na saída do `/api/chat`). O custo já entrava no gasto do dia.
+
+Quarto teste manual:
+
+- **Trechos por margem:** a camada 7 deixava de fora itens quase empatados com o 3º (corte fixo nos 3 primeiros). Agora vão os 3 primeiros relevantes e os seguintes a até `MARGEM_TRECHOS` (0,05) do 1º, até `MAX_TRECHOS` (5). Variações novas em va-desconto-ausencia e va-admissao-valor ("trabalhar só 15 dias", "metade do mês", "menos dias").
+- **Custo explicado:** `llm.chamadas` detalha reescrita, resumo e resposta; o custo numa resposta da camada 6 vinha do resumo da memória.
+- **Oferta de atendente:** só na camada 8 e com confiança abaixo de 0,7 na camada 7; o prompt proíbe o Claude de oferecer.
+- **Dúvidas pendentes:** até 3, a mais recente respondida e as outras lembradas.
 
 ### 2.4 Identificação e sessão
 

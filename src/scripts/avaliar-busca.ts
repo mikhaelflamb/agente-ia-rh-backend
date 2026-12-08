@@ -10,7 +10,13 @@ import { buscarPerfil, itens } from '../data/carregar.js';
 import { env } from '../env.js';
 import { criarGerador, type GeradorResposta } from '../esteira/gerador.js';
 import { passaAprovada, passaGerada } from '../esteira/busca.js';
-import { CONTINUACAO, ehCasoEspecifico, mencionaTema } from '../esteira/conversa.js';
+import {
+  CONTINUACAO,
+  ehAssuntoSemConteudo,
+  ehCasoEspecifico,
+  ehPerguntaComposta,
+  mencionaTema,
+} from '../esteira/conversa.js';
 import { normalizarTexto } from '../esteira/normalizar.js';
 import { criarBuscador, type Buscador, type ResultadoBusca } from '../rag/buscador.js';
 import { precisaReescrever, reescreverPergunta } from '../rag/reescrita.js';
@@ -72,7 +78,11 @@ const TRATADAS_ANTES_DA_BUSCA = new Set(['dado-pessoal', 'conducao']);
 const todasAsPerguntas = (JSON.parse(readFileSync(resolve(raiz, 'test/avaliacao/perguntas.json'), 'utf8')) as Pergunta[]).filter(
   (p) => !categoriaFiltro || p.categoria === categoriaFiltro,
 );
-const perguntas = todasAsPerguntas.filter((p) => !TRATADAS_ANTES_DA_BUSCA.has(p.esperado ?? ''));
+/** Categorias que a esteira resolve sem busca (a lista de benefícios usa um item por tema do perfil) */
+const RESOLVIDAS_SEM_BUSCA = new Set(['lista-beneficios']);
+const perguntas = todasAsPerguntas.filter(
+  (p) => !TRATADAS_ANTES_DA_BUSCA.has(p.esperado ?? '') && !RESOLVIDAS_SEM_BUSCA.has(p.categoria),
+);
 const tratadasAntes = todasAsPerguntas.length - perguntas.length;
 
 /** Mesmas decisões da esteira: no híbrido, as marcações do buscador; nos outros, o score contra os limiares */
@@ -133,13 +143,16 @@ async function avaliar(buscador: Buscador, rotulo: string = buscador.nome, gerad
     const hit1 = pergunta.esperado !== null && ids[0] === pergunta.esperado;
     const hit3 = pergunta.esperado !== null && ids.includes(pergunta.esperado);
     const abaixoDoLimiar = !relevante(buscador, top[0]);
-    // Mesmas regras da camada 6: sem resposta pronta para caso específico, continuação ou busca com a pergunta anterior
+    // Mesmas regras da camada 6: sem resposta pronta para caso específico, continuação, busca com a pergunta anterior,
+    // pergunta composta (2 temas ou conta) e assunto de Pessoas sem conteúdo na base
     const texto = normalizarTexto(pergunta.pergunta);
     const respostaPronta =
       aprovado(buscador, top[0]) &&
       !usouAnterior &&
       !ehCasoEspecifico(texto) &&
       !CONTINUACAO.test(texto) &&
+      !ehPerguntaComposta(texto) &&
+      !ehAssuntoSemConteudo(texto) &&
       mencionaTema(texto, top[0]?.item.tema);
     const enviado = top.some((r) => r.item.id === pergunta.esperado && relevante(buscador, r));
     resultados.push({
@@ -186,7 +199,7 @@ function metricas(a: Avaliacao): [string, string][] {
     ['hit@1 (com resposta)', fracao(a.hit1, a.comResposta.length)],
     ['hit@3 (com resposta)', fracao(a.hit3, a.comResposta.length)],
     ['hit@1 e acima do limiar de geração (item chega à esteira)', fracao(a.utilizaveis, a.comResposta.length)],
-    ['Item certo entre os 3 primeiros acima do limiar (camada 7 recebe)', fracao(a.enviados, a.comResposta.length)],
+    ['Item certo entre os trechos enviados (camada 7 recebe)', fracao(a.enviados, a.comResposta.length)],
     ['Sem resposta abaixo do limiar de geração', fracao(a.abaixo, a.semResposta.length)],
     ['Resposta aprovada (camada 6) com o item certo', String(a.prontasCertas)],
     ['Resposta aprovada (camada 6) com o item errado', String(a.prontasErradas)],
@@ -325,7 +338,7 @@ if (comReescrita) {
   avaliacaoPrincipal = await avaliar(principal);
   linhas.push(
     `Perguntas: ${perguntas.length} (${avaliacaoPrincipal.comResposta.length} com resposta na base, ${avaliacaoPrincipal.semResposta.length} sem resposta). ` +
-      `Fora desta avaliação: ${tratadasAntes} de dado pessoal ou condução, que a camada 4 resolve antes da busca (ver avaliar:ponta-a-ponta).`,
+      `Fora desta avaliação: ${tratadasAntes} de dado pessoal, condução ou lista de benefícios, que a esteira resolve sem a busca (ver avaliar:ponta-a-ponta).`,
     '',
   );
 }

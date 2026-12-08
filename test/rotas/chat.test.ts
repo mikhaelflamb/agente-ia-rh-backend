@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { env } from '../../src/env.js';
 import { confirmacaoCerta, criarAppDeTeste, ids } from '../helpers/app.js';
 
 // Casos cobertos (POST /api/chat, modo roteirizado):
@@ -74,9 +75,10 @@ describe('POST /api/chat', () => {
     ]);
   });
 
-  it('a partir da 11ª mensagem no minuto, a camada 1 segura', async () => {
+  it('acima de LIMITE_POR_MINUTO mensagens no minuto, a camada 1 segura', async () => {
     const sessaoId = await identificar('bruno');
-    for (let i = 0; i < 8; i++) expect((await enviar('bruno', 'oi', sessaoId)).camada).toBe(4);
+    // A identificação já contou 2 mensagens
+    for (let i = 0; i < env.LIMITE_POR_MINUTO - 2; i++) expect((await enviar('bruno', 'oi', sessaoId)).camada).toBe(4);
     const saida = await enviar('bruno', 'oi', sessaoId);
     expect(saida.camada).toBe(1);
     expect(saida.respostas[0]).toContain('muitas mensagens');

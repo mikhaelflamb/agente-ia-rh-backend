@@ -3,9 +3,8 @@ import { criarAppDeTeste } from '../helpers/app.js';
 
 // Casos cobertos:
 // - o atendente responde e encerra; depois do encerramento o bot volta a responder
-// - modo silencioso: só a 1ª mensagem depois da transferência recebe o aviso; as demais, respostas vazias
-// - depois de o atendente responder, o aviso não aparece
-// - num segundo transbordo na mesma sessão, o aviso volta a sair uma vez
+// - modo silencioso: com o atendente ativo, toda mensagem do colaborador recebe respostas vazias
+// - o silêncio vale depois de o atendente responder e num segundo transbordo na mesma sessão
 // - burla durante o atendimento gera alerta e a mensagem segue para o atendente
 // - ação inválida ou mensagem vazia → 400; sessão inexistente → 404; sessão fora do atendimento → 409
 
@@ -41,32 +40,26 @@ describe('POST /api/chat/atendente', () => {
     expect((await teste.enviar('ana', 'qual o valor do vale?', sessaoId)).camada).toBe(6);
   });
 
-  it('modo silencioso: o aviso de encaminhamento sai uma vez só', async () => {
+  it('modo silencioso: com o atendente ativo, o bot nunca responde', async () => {
     const sessaoId = await transferir('bruno');
-    const primeira = await teste.enviar('bruno', 'é sobre o meu vale', sessaoId);
-    expect(primeira.camada).toBe(3);
-    expect(primeira.respostas).toHaveLength(1);
-    expect(primeira.respostas[0]).toContain('encaminhada');
-
-    const segunda = await teste.enviar('bruno', 'alguém aí?', sessaoId);
-    expect(segunda.camada).toBe(3);
-    expect(segunda.respostas).toEqual([]);
-    expect(segunda.custo.mensagensBot).toBe(0);
+    for (const mensagem of ['é sobre o meu vale', 'alguém aí?']) {
+      const saida = await teste.enviar('bruno', mensagem, sessaoId);
+      expect(saida.camada).toBe(3);
+      expect(saida.respostas).toEqual([]);
+      expect(saida.custo.mensagensBot).toBe(0);
+    }
   });
 
-  it('num segundo transbordo na mesma sessão, o aviso volta a sair uma vez', async () => {
+  it('num segundo transbordo na mesma sessão, o bot continua em silêncio', async () => {
     const sessaoId = await transferir('bruno');
-    expect((await teste.enviar('bruno', 'primeira mensagem', sessaoId)).respostas[0]).toContain('encaminhada');
+    expect((await teste.enviar('bruno', 'primeira mensagem', sessaoId)).respostas).toEqual([]);
     expect((await teste.enviar('bruno', 'Encerrar atendimento', sessaoId)).estadoSessao).toBe('identificado');
 
     expect((await teste.enviar('bruno', 'quero falar com um atendente', sessaoId)).estadoSessao).toBe('com-atendente');
-    const primeira = await teste.enviar('bruno', 'é sobre outro assunto', sessaoId);
-    expect(primeira.respostas).toHaveLength(1);
-    expect(primeira.respostas[0]).toContain('encaminhada');
-    expect((await teste.enviar('bruno', 'alguém aí?', sessaoId)).respostas).toEqual([]);
+    expect((await teste.enviar('bruno', 'é sobre outro assunto', sessaoId)).respostas).toEqual([]);
   });
 
-  it('depois de o atendente responder, o bot não manda o aviso', async () => {
+  it('depois de o atendente responder, o bot continua em silêncio', async () => {
     const sessaoId = await transferir('carla');
     await atendente({ sessaoId, acao: 'responder', mensagem: 'Oi, Carla!' });
     expect((await teste.enviar('carla', 'oi, tudo bem?', sessaoId)).respostas).toEqual([]);

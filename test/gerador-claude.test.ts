@@ -238,6 +238,51 @@ describe('GeradorClaude: reescrita e resumo', () => {
   });
 });
 
+describe('GeradorClaude: dados pessoais do colaborador mascarados', () => {
+  const CPF = '123.456.789-09';
+  const TELEFONE = '(62) 99999-1234';
+  const comDados = [{ pergunta: `meu cpf é ${CPF}, tel ${TELEFONE}`, respostas: ['Não preciso desses dados.'] }];
+
+  it('na resposta: pergunta e histórico mascarados; o telefone do trecho da base fica intacto', async () => {
+    const { gerador, resposta } = montarGeradorFalso(comValido);
+    const [primeiro, ...demais] = candidatos;
+    const comTelefoneDoRh = {
+      ...primeiro,
+      item: { ...primeiro.item, respostaAprovada: 'Fale com o DP no (62) 3333-4444.' },
+    };
+    await gerador.gerar(`nasci em 25/12/1980, cpf ${CPF}`, bruno, [comTelefoneDoRh, ...demais], comDados);
+
+    const texto = textoDas(resposta.mock.calls[0][0]);
+    expect(texto).not.toContain(CPF);
+    expect(texto).not.toContain(TELEFONE);
+    expect(texto).not.toContain('25/12/1980');
+    expect(texto).toContain('[CPF]');
+    expect(texto).toContain('[TELEFONE]');
+    expect(texto).toContain('[DATA]');
+    expect(texto).toContain('(62) 3333-4444');
+  });
+
+  it('na reescrita e no resumo, o texto do colaborador vai mascarado', async () => {
+    const { gerador, texto } = montarGeradorFalso({ texto: async () => 'ok' });
+    await gerador.reescrever(`e o meu ${TELEFONE}?`, comDados);
+    await gerador.resumir(comDados);
+
+    for (const [mensagens] of texto.mock.calls) {
+      const enviado = textoDas(mensagens);
+      expect(enviado).not.toContain(CPF);
+      expect(enviado).not.toContain(TELEFONE);
+      expect(enviado).toContain('[TELEFONE]');
+    }
+    expect(texto).toHaveBeenCalledTimes(2);
+  });
+
+  it('pergunta sem dado pessoal vai sem alteração', async () => {
+    const { gerador, resposta } = montarGeradorFalso(comValido);
+    await gerador.gerar('o VA é R$ 600? quantos dias de férias tenho?', bruno, candidatos, []);
+    expect(textoDas(resposta.mock.calls[0][0])).toContain('o VA é R$ 600? quantos dias de férias tenho?');
+  });
+});
+
 describe('camada 7 restrita à base', () => {
   function contextoPara(mensagem: string, gerador: Contexto['gerador']): Contexto {
     const sessao = obterOuCriarSessao(bruno.id);
@@ -255,6 +300,7 @@ describe('camada 7 restrita à base', () => {
       memoria: new MemoriaConversa(),
       rankingComContexto: false,
       custoLlmUsd: 0,
+      chamadas: [],
     };
   }
 

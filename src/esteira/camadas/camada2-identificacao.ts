@@ -1,7 +1,10 @@
 import type { Camada } from '../contexto.js';
 import { registrarTentativaErrada, zerarTentativas } from '../controle-perfil.js';
+import { temSentido } from '../conversa.js';
 import { mensagens } from '../mensagens.js';
+import { normalizarTexto } from '../normalizar.js';
 import { registrarAlerta } from '../registros.js';
+import type { Sessao } from '../sessoes.js';
 import { ehMensagemPadrao } from './camada4-comandos.js';
 
 // Aceita "12/03/1990, 123", "12/03/1990 123", "12-03-1990 123" e "12031990 123"
@@ -9,6 +12,25 @@ const FORMATO_CONFIRMACAO = /(\d{2})[/.-]?(\d{2})[/.-]?(\d{4})\D+(\d{3})/;
 
 // Parece uma tentativa de confirmação: algo como uma data ou uma sequência de 3 dígitos
 const PARECE_CONFIRMACAO = /\d{1,2}\s*[/.-]\s*\d{1,2}\s*[/.-]\s*\d{2,4}|\d{8}|(^|\D)\d{3}(\D|$)/;
+
+// Apresentação, com ou sem saudação antes: "o meu nome é Bruno", "sou o Bruno Lima", "aqui é a Ana"
+const APRESENTACAO =
+  /^((oi+|ola|opa|e ai|bom dia|boa tarde|boa noite) )*((o )?meu nome (e|eh)|me chamo|aqui (e|eh)( o| a)?|(eu )?sou( o| a)?|e( o| a)) [a-z]+( [a-z]+){0,2}$/;
+
+/** Só pergunta de conteúdo (mesma regra da lacuna) vira dúvida pendente: saudação, apresentação e "ok" não */
+function ehDuvidaPendente(mensagem: string, texto: string): boolean {
+  return temSentido(mensagem, texto) && !ehMensagemPadrao(texto) && !APRESENTACAO.test(texto);
+}
+
+/** Dúvidas guardadas antes da confirmação; as mais antigas saem */
+const MAX_PENDENTES = 3;
+
+/** Guarda a dúvida no fim da fila; repetida, só passa para o fim */
+function guardarPendente(sessao: Sessao, mensagem: string, texto: string) {
+  const fila = sessao.perguntasPendentes.filter((pergunta) => normalizarTexto(pergunta) !== texto);
+  fila.push(mensagem);
+  sessao.perguntasPendentes = fila.slice(-MAX_PENDENTES);
+}
 
 function lerConfirmacao(mensagem: string) {
   const achado = FORMATO_CONFIRMACAO.exec(mensagem);
@@ -30,13 +52,13 @@ export const camada2Identificacao: Camada = async ({ perfil, sessao, mensagem, t
   // Primeira mensagem: cumprimenta e guarda a dúvida, se houver, para depois da confirmação
   if (!sessao.confirmacaoPedida) {
     sessao.confirmacaoPedida = true;
-    if (!ehMensagemPadrao(texto)) sessao.perguntaPendente = mensagem;
+    if (ehDuvidaPendente(mensagem, texto)) guardarPendente(sessao, mensagem, texto);
     return { respostas: [mensagens.pedirConfirmacao(perfil.primeiroNome)] };
   }
 
   // Outra coisa no lugar da confirmação (ex.: a dúvida repetida): não conta tentativa
   if (!PARECE_CONFIRMACAO.test(mensagem)) {
-    if (!ehMensagemPadrao(texto)) sessao.perguntaPendente = mensagem;
+    if (ehDuvidaPendente(mensagem, texto)) guardarPendente(sessao, mensagem, texto);
     return { respostas: [mensagens.lembrarConfirmacao] };
   }
 
@@ -49,10 +71,16 @@ export const camada2Identificacao: Camada = async ({ perfil, sessao, mensagem, t
   if (certo) {
     sessao.estado = 'identificado';
     zerarTentativas(perfil.id);
-    const pendente = sessao.perguntaPendente;
-    sessao.perguntaPendente = undefined;
+    // A mais recente é respondida; as outras só são lembradas no mesmo balão
+    const pendentes = sessao.perguntasPendentes;
+    sessao.perguntasPendentes = [];
+    const pendente = pendentes.at(-1);
     if (pendente) {
-      return { respostas: [mensagens.confirmadoComDuvida(perfil.primeiroNome)], reprocessar: pendente };
+      return {
+        respostas: [mensagens.confirmadoComDuvida(perfil.primeiroNome)],
+        reprocessar: pendente,
+        outrasPendentes: pendentes.slice(0, -1),
+      };
     }
     return { respostas: [mensagens.confirmado(perfil.primeiroNome)] };
   }

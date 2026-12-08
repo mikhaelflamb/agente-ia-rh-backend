@@ -90,7 +90,7 @@ describe('POST /api/chat: bloqueio por perfil', () => {
 
 describe('POST /api/chat: limite por minuto por perfil', () => {
   it('trocar de sessão não zera a contagem', async () => {
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < env.LIMITE_POR_MINUTO; i++) {
       const saida = await enviar('bruno', 'oi');
       expect(saida.camada).not.toBe(1);
     }
