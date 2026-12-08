@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
-// Esquema das variáveis de ambiente aceitas pela API
-const envSchema = z.object({
+// Esquema das variáveis de ambiente aceitas pela API (exportado para o teste que compara com o .env.example)
+export const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3333),
   HOST: z.string().min(1).default('127.0.0.1'),
   // Aceita várias origens separadas por vírgula
