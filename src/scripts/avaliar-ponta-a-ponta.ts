@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 process.env.LLM_LIMITE_POR_MINUTO = '1000';
 
 const { buildApp } = await import('../app.js');
+const { ArmazenamentoMemoria } = await import('../armazenamento/memoria.js');
 const { buscarPerfil } = await import('../data/carregar.js');
 const { env } = await import('../env.js');
 const { limparControlePerfis } = await import('../esteira/controle-perfil.js');
@@ -66,7 +67,8 @@ if (!process.argv.includes('--sim')) {
   }
 }
 
-const app = await buildApp({ logger: false });
+// Estado em memória: a avaliação não mexe no arquivo do servidor (limparControlePerfis apagaria os bloqueios dele)
+const app = await buildApp({ logger: false, armazenamento: new ArmazenamentoMemoria() });
 
 async function enviar(perfilId: string, mensagem: string, sessaoId?: string): Promise<SaidaChat> {
   const resposta = await app.inject({ method: 'POST', url: '/api/chat', payload: { perfilId, mensagem, sessaoId } });
@@ -122,6 +124,11 @@ const semConteudo = semRespostaR.filter((r) => (r.saida.itensUsados ?? []).lengt
 const certos = comRespostaR.filter((r) => r.acertou).length;
 const custoTotal = resultados.reduce((total, r) => total + r.custoUsd, 0);
 const foraDoClaude = resultados.filter((r) => r.saida.camada === 7 && r.saida.llm.modo !== 'claude').length;
+// Tokens das respostas geradas pelo Claude na mensagem avaliada (input_tokens já inclui o cache)
+const chamadasResposta = resultados.filter((r) => r.saida.llmUsada && r.saida.llm.modo === 'claude').map((r) => r.saida.llm);
+const media = (valores: number[]) => (valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : 0);
+const tokensEntrada = media(chamadasResposta.map((llm) => llm.tokensEntrada ?? 0));
+const tokensSaida = media(chamadasResposta.map((llm) => llm.tokensSaida ?? 0));
 
 const linhas = [
   '## Resumo',
@@ -136,6 +143,8 @@ const linhas = [
   `| Dado pessoal e condução resolvidos na camada 4, sem item da base | ${pct(camada4R.filter((r) => r.acertou).length, camada4R.length)} |`,
   `| Respostas prontas (camada 6) com o item errado | ${prontasErradas} |`,
   `| Respostas da camada 7 fora do Claude (fallback ou orçamento) | ${foraDoClaude} |`,
+  `| Respostas geradas pelo Claude na pergunta avaliada | ${chamadasResposta.length} |`,
+  `| Tokens médios por resposta gerada (entrada / saída) | ${tokensEntrada.toFixed(0)} / ${tokensSaida.toFixed(0)} |`,
   `| Custo total da rodada | US$ ${custoTotal.toFixed(6)} |`,
   `| Custo médio por pergunta | US$ ${(custoTotal / resultados.length).toFixed(6)} |`,
   '',

@@ -6,6 +6,9 @@ import { tokenizar } from '../normalizar.js';
 import { apagarSessao } from '../sessoes.js';
 
 const SAUDACAO = /^(oi+|ola|opa|e ai|bom dia|boa tarde|boa noite)( tudo bem| tudo bom)?$/;
+// Cortesia, com ou sem saudação antes: "tudo bem?", "bom dia, tudo bem?", "como vai?"
+const CORTESIA =
+  /^((oi+|ola|opa|e ai|bom dia|boa tarde|boa noite) )*(tudo (bem|bom|certo|joia|tranquilo|ok)( com voce)?|como (vai|voce vai|vai voce)|como (voce )?(esta|ta))$/;
 const AGRADECIMENTO = /^(muito )?(obrigad[oa]|valeu|vlw|brigad[oa])( (mesmo|demais|viu))?$/;
 const PEDIDO_HUMANO =
   /\b(atendente|humano|falar com (alguem|uma pessoa|pessoa)|pessoa de verdade|pessoa real)\b/;
@@ -32,6 +35,7 @@ const CIENTE =
   /^((entendi|entendido|ok|okay|certo|beleza|blz|ta bom|ta certo|show|perfeito|combinado|entao ta|tudo certo)( |$))+$/;
 
 const ehSaudacao = (texto: string) => SAUDACAO.test(texto);
+const ehCortesia = (texto: string) => CORTESIA.test(texto);
 const ehAgradecimento = (texto: string) => AGRADECIMENTO.test(texto);
 const ehCiente = (texto: string) => CIENTE.test(texto);
 
@@ -60,7 +64,7 @@ function ehPedidoParaPerguntar(texto: string): boolean {
 
 /** Saudação, agradecimento ou condução da conversa: não é uma dúvida */
 export function ehMensagemPadrao(texto: string): boolean {
-  return ehSaudacao(texto) || ehAgradecimento(texto) || ehCiente(texto) || ehPedidoParaPerguntar(texto);
+  return ehSaudacao(texto) || ehCortesia(texto) || ehAgradecimento(texto) || ehCiente(texto) || ehPedidoParaPerguntar(texto);
 }
 
 // Camada 4: comandos e mensagens padrão
@@ -73,6 +77,8 @@ export const camada4Comandos: Camada = async ({ perfil, sessao, texto }) => {
     sessao.estado = 'aguardando-confirmacao';
     return { respostas: [mensagens.sair(nome)] };
   }
+  // Cortesia antes da saudação: "oi, tudo bem?" recebe "Tudo ótimo"
+  if (ehCortesia(texto)) return { respostas: [mensagens.cortesia(nome)] };
   if (ehSaudacao(texto)) return { respostas: [mensagens.saudacao(nome)] };
   if (ehAgradecimento(texto)) return { respostas: [mensagens.agradecimento(nome)] };
   if (PEDIDO_HUMANO.test(texto)) {

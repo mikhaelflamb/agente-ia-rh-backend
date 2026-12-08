@@ -1,5 +1,6 @@
 import { temas } from '../data/carregar.js';
-import { normalizarTexto, tokenizar } from './normalizar.js';
+import { ASSUNTOS_PESSOAS, casaAlguma } from './listas-seguranca.js';
+import { normalizarTexto, pareceConteudo, tokenizar } from './normalizar.js';
 
 // Sinais do contexto da conversa, usados pelas camadas 6 e 7. Recebem o texto normalizado.
 
@@ -69,4 +70,49 @@ export function mencionaTema(texto: string, nomeTema?: string): boolean {
   if (!termos || (nomeTema && termos.length === 0)) return true;
   const comEspacos = ` ${texto} `;
   return termos.some((termo) => comEspacos.includes(` ${termo} `));
+}
+
+// Termos que descrevem um atributo de qualquer benefício ("a operadora do vale", "o cartão do plano"):
+// não contam para dizer que a pergunta cita mais de um tema
+const TERMOS_GENERICOS = new Set(['beneficio', 'cartao', 'operadora', 'seguradora']);
+
+/** Temas da base (com termos cadastrados) que a pergunta cita; com semGenericos, só pelos termos próprios do tema */
+export function temasMencionados(texto: string, semGenericos = false): string[] {
+  const comEspacos = ` ${texto} `;
+  return [...termosPorTema]
+    .filter(([, termos]) =>
+      termos.some((termo) => !(semGenericos && TERMOS_GENERICOS.has(termo)) && comEspacos.includes(` ${termo} `)),
+    )
+    .map(([nome]) => nome);
+}
+
+const PEDIDO_DE_CONTA = /\b(soma|somad[oa]s?|somar|total|junt[oa]s?|mais|diferenca)\b/;
+
+/** Pergunta com 2 ou mais temas ou que pede conta/comparação: nunca recebe resposta pronta */
+export function ehPerguntaComposta(texto: string): boolean {
+  return temasMencionados(texto, true).length >= 2 || PEDIDO_DE_CONTA.test(texto);
+}
+
+/**
+ * Assunto de Pessoas reconhecido que não tem conteúdo na base (bônus, feriado, vale transporte...).
+ * O termo do assunto sai antes de procurar o tema: "vale transporte" não conta como o tema do vale alimentação.
+ */
+export function ehAssuntoSemConteudo(texto: string): boolean {
+  if (!casaAlguma(texto, ASSUNTOS_PESSOAS)) return false;
+  const semAssunto = ASSUNTOS_PESSOAS.reduce((resto, padrao) => resto.replace(new RegExp(padrao.source, 'g'), ' '), texto);
+  return temasMencionados(semAssunto).length === 0;
+}
+
+/** A mensagem tem um sentido identificável: pergunta de conteúdo, tema da base ou assunto de Pessoas */
+export function temSentido(mensagem: string, texto: string): boolean {
+  return pareceConteudo(mensagem) || temasMencionados(texto).length > 0 || casaAlguma(texto, ASSUNTOS_PESSOAS);
+}
+
+const LISTA_BENEFICIOS =
+  /\b((quais|que) (sao )?(os )?(meus )?beneficios|meus beneficios|(lista|relacao) (de|dos) (meus )?beneficios|o que (eu )?recebo da empresa|beneficios (que )?eu tenho)\b/;
+
+/** "Quais benefícios eu tenho?" e variações, sem citar um tema específico */
+export function ehListaBeneficios(texto: string): boolean {
+  if (!LISTA_BENEFICIOS.test(texto)) return false;
+  return temasMencionados(texto.replace(/\bbeneficios?\b/g, ' ')).length === 0;
 }

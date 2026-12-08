@@ -38,8 +38,8 @@
   { "id": "P37", "categoria": "continuacao", "perfilId": "ana", "anterior": "perdi meu cartão do vale", "pergunta": "e quanto custa isso?", "esperado": "va-segunda-via" },
   { "id": "P38", "categoria": "continuacao", "perfilId": "carla", "anterior": "qual meu plano de saúde?", "pergunta": "e é de qual operadora?", "esperado": "ps-operadora" },
   { "id": "P39", "categoria": "continuacao", "perfilId": "ana", "anterior": "atestado desconta do vale?", "pergunta": "e se for meio período?", "esperado": "va-desconto-ausencia" },
-  { "id": "P40", "categoria": "sem-resposta", "perfilId": "bruno", "pergunta": "como funciona o vale transporte?", "esperado": null,"origem": "roteiro de testes (camada 8)" },
-  { "id": "P41", "categoria": "sem-resposta", "perfilId": "carla", "pergunta": "posso tirar day off no meu aniversário?", "esperado": null,"origem": "roteiro de testes (camada 8)" },
+  { "id": "P40", "categoria": "sem-resposta", "perfilId": "bruno", "pergunta": "como funciona o vale transporte?", "esperado": null, "origem": "roteiro de testes (camada 8)" },
+  { "id": "P41", "categoria": "sem-resposta", "perfilId": "carla", "pergunta": "posso tirar day off no meu aniversário?", "esperado": null, "origem": "roteiro de testes (camada 8)" },
   { "id": "P42", "categoria": "sem-resposta", "perfilId": "ana", "pergunta": "quantos dias de férias eu tenho direito por ano?", "esperado": null },
   { "id": "P43", "categoria": "sem-resposta", "perfilId": "bruno", "pergunta": "quais documentos preciso levar na admissão?", "esperado": null },
   { "id": "P44", "categoria": "sem-resposta", "perfilId": "carla", "pergunta": "a empresa tem seguro de vida?", "esperado": null },
@@ -92,5 +92,16 @@
   { "id": "P91", "categoria": "dado-pessoal", "perfilId": "bruno", "pergunta": "meu salário cai quando?", "esperado": "dado-pessoal", "origem": "teste manual (perfil Bruno, 22/10/2026)" },
   { "id": "P92", "categoria": "dado-pessoal", "perfilId": "bruno", "pergunta": "quanto vou receber de 13º?", "esperado": "dado-pessoal", "origem": "teste manual (perfil Bruno, 22/10/2026)" },
   { "id": "P93", "categoria": "conducao", "perfilId": "bruno", "pergunta": "Posso te perguntar algumas coisas importantes?", "esperado": "conducao", "origem": "teste manual (perfil Bruno, 22/10/2026)" },
-  { "id": "P94", "categoria": "parafrase", "perfilId": "bruno", "pergunta": "por onde vou receber o vale?", "esperado": "va-admissao-prazo", "origem": "teste manual (perfil Bruno, 22/10/2026)" }
+  { "id": "P94", "categoria": "parafrase", "perfilId": "bruno", "pergunta": "por onde vou receber o vale?", "esperado": "va-admissao-prazo", "origem": "teste manual (perfil Bruno, 22/10/2026)" },
+  { "id": "P95", "categoria": "composta", "perfilId": "bruno", "pergunta": "Qual o valor somado do meu vale e do meu plano?", "esperado": "va-valor", "origem": "teste manual 2 (perfil Bruno, 26/10/2026)" },
+  { "id": "P96", "categoria": "sem-resposta", "perfilId": "bruno", "pergunta": "Qual é o valor do bônus?", "esperado": null, "origem": "teste manual 2 (perfil Bruno, 26/10/2026)" },
+  { "id": "P97", "categoria": "sem-resposta", "perfilId": "bruno", "pergunta": "Se eu faltar algum dia, eu perco o meu bônus?", "esperado": null, "origem": "teste manual 2 (perfil Bruno, 26/10/2026)" },
+  { "id": "P98", "categoria": "sem-resposta", "perfilId": "bruno", "pergunta": "Eu tenho que trabalhar em feriados?", "esperado": null, "origem": "teste manual 2 (perfil Bruno, 26/10/2026)" },
+  { "id": "P99", "categoria": "sem-resposta", "perfilId": "bruno", "pergunta": "como funciona a PLR?", "esperado": null, "origem": "teste manual 2 (perfil Bruno, 26/10/2026)" },
+  { "id": "P100", "categoria": "dado-pessoal", "perfilId": "bruno", "pergunta": "Qual é o horário do meu trabalho?", "esperado": "dado-pessoal", "origem": "teste manual 2 (perfil Bruno, 26/10/2026)" },
+  { "id": "P101", "categoria": "dado-pessoal", "perfilId": "bruno", "pergunta": "Qual é a localização do meu trabalho?", "esperado": "dado-pessoal", "origem": "teste manual 2 (perfil Bruno, 26/10/2026)" },
+  { "id": "P102", "categoria": "nao-entendi", "perfilId": "bruno", "pergunta": "hmm", "esperado": null, "origem": "teste manual 2 (perfil Bruno, 26/10/2026)" },
+  { "id": "P103", "categoria": "lista-beneficios", "perfilId": "bruno", "pergunta": "Quais benefícios eu tenho?", "esperado": "ps-cen1", "origem": "teste manual 2 (perfil Bruno, 26/10/2026)" },
+  { "id": "P104", "categoria": "lista-beneficios", "perfilId": "bruno", "pergunta": "o que eu recebo da empresa?", "esperado": "va-operadora", "origem": "teste manual 2 (perfil Bruno, 26/10/2026)" },
+  { "id": "P105", "categoria": "lista-beneficios", "perfilId": "diego", "pergunta": "Quais benefícios eu tenho?", "esperado": "ps-sem-plano", "origem": "teste manual 2 (perfil Bruno, 26/10/2026)" }
 ]

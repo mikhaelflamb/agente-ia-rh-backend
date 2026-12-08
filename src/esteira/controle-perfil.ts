@@ -1,7 +1,8 @@
 import { env } from '../env.js';
 
-// Controle por perfil (no produto real, por telefone), só em memória: tentativas de confirmação,
-// bloqueio e mensagens do último minuto. Abrir sessão nova ou reiniciar a conversa não zera nada disto.
+// Controle por perfil (no produto real, por telefone): tentativas de confirmação, bloqueio e mensagens do último minuto.
+// Abrir sessão nova ou reiniciar a conversa não zera nada disto. Tentativas e bloqueios sobrevivem ao reinício
+// (estado-runtime grava a cada mudança); as mensagens do último minuto ficam só em memória (janela curta).
 
 export const MAX_TENTATIVAS = 3;
 const JANELA_MS = 60 * 1000;
@@ -17,6 +18,19 @@ interface RegistroPerfil {
 
 const registros = new Map<string, RegistroPerfil>();
 
+/** Avisado quando tentativas ou bloqueios mudam (o estado-runtime grava o snapshot) */
+let aoMudar: (() => void) | undefined;
+
+export function definirAoMudarControle(funcao: (() => void) | undefined) {
+  aoMudar = funcao;
+}
+
+/** Tentativas e bloqueio salvos de um perfil */
+export interface ControleSalvo {
+  tentativasErradas: number;
+  bloqueadoAte?: number;
+}
+
 function registroDe(perfilId: string): RegistroPerfil {
   let registro = registros.get(perfilId);
   if (!registro) {
@@ -27,6 +41,7 @@ function registroDe(perfilId: string): RegistroPerfil {
   if (registro.bloqueadoAte !== undefined && Date.now() >= registro.bloqueadoAte) {
     registro.bloqueadoAte = undefined;
     registro.tentativasErradas = 0;
+    aoMudar?.();
   }
   return registro;
 }
@@ -42,11 +57,15 @@ export function registrarTentativaErrada(perfilId: string): number {
   if (registro.tentativasErradas >= MAX_TENTATIVAS) {
     registro.bloqueadoAte = Date.now() + env.BLOQUEIO_MINUTOS * 60 * 1000;
   }
+  aoMudar?.();
   return Math.max(0, MAX_TENTATIVAS - registro.tentativasErradas);
 }
 
 export function zerarTentativas(perfilId: string) {
-  registroDe(perfilId).tentativasErradas = 0;
+  const registro = registroDe(perfilId);
+  if (registro.tentativasErradas === 0) return;
+  registro.tentativasErradas = 0;
+  aoMudar?.();
 }
 
 /** Libera o perfil (na demonstração, pela rota; no produto, pelo RH). Devolve se havia bloqueio. */
@@ -55,6 +74,7 @@ export function desbloquearPerfil(perfilId: string): boolean {
   const estavaBloqueado = registro.bloqueadoAte !== undefined;
   registro.bloqueadoAte = undefined;
   registro.tentativasErradas = 0;
+  aoMudar?.();
   return estavaBloqueado;
 }
 
@@ -66,7 +86,35 @@ export function registrarMensagem(perfilId: string): number {
   return registro.mensagensRecentes.length;
 }
 
+/** Mensagens do perfil no último minuto, sem registrar uma nova (modo atendente) */
+export function contarMensagens(perfilId: string): number {
+  const agora = Date.now();
+  return registroDe(perfilId).mensagensRecentes.filter((t) => agora - t < JANELA_MS).length;
+}
+
 /** Apaga todos os registros (usado nos testes) */
 export function limparControlePerfis() {
   registros.clear();
+  aoMudar?.();
+}
+
+/** Tentativas e bloqueios vigentes, para salvar (perfis sem tentativa nem bloqueio ficam de fora) */
+export function exportarControle(): Record<string, ControleSalvo> {
+  const agora = Date.now();
+  const salvo: Record<string, ControleSalvo> = {};
+  for (const [perfilId, { tentativasErradas, bloqueadoAte }] of registros) {
+    const bloqueado = bloqueadoAte !== undefined && agora < bloqueadoAte;
+    if (bloqueado) salvo[perfilId] = { tentativasErradas, bloqueadoAte };
+    else if (bloqueadoAte === undefined && tentativasErradas > 0) salvo[perfilId] = { tentativasErradas };
+  }
+  return salvo;
+}
+
+/** Restaura o que foi salvo; bloqueios já vencidos são descartados (o perfil volta com as tentativas zeradas) */
+export function restaurarControle(salvo: Record<string, ControleSalvo>) {
+  const agora = Date.now();
+  for (const [perfilId, { tentativasErradas, bloqueadoAte }] of Object.entries(salvo)) {
+    if (bloqueadoAte !== undefined && agora >= bloqueadoAte) continue;
+    registros.set(perfilId, { tentativasErradas, bloqueadoAte, mensagensRecentes: [] });
+  }
 }

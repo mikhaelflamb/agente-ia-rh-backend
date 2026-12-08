@@ -13,8 +13,9 @@ import { camada6Aprovadas } from './camadas/camada6-aprovadas.js';
 import { camada7Gerada } from './camadas/camada7-gerada.js';
 import { camada8SemCerteza } from './camadas/camada8-sem-certeza.js';
 import type { Camada, Contexto, Resultado } from './contexto.js';
-import { estaBloqueado, registrarMensagem } from './controle-perfil.js';
-import { criarGerador, type GeradorResposta, type InfoLlm } from './gerador.js';
+import { env } from '../env.js';
+import { contarMensagens, estaBloqueado, registrarMensagem } from './controle-perfil.js';
+import { criarGerador, type ChamadaLlm, type GeradorResposta, type InfoLlm } from './gerador.js';
 import { mensagens } from './mensagens.js';
 import { normalizarTexto } from './normalizar.js';
 import { obterOuCriarSessao, registrarTroca, type EstadoSessao, type Sessao } from './sessoes.js';
@@ -50,11 +51,17 @@ export interface SaidaChat {
   alerta: boolean;
   custo: { mensagensBot: number; llmUsd: number };
   llm: InfoLlm;
+  /** A camada 7 chamou o gerador nesta mensagem, mesmo que a resposta tenha sido descartada (camada 8) */
+  llmUsada: boolean;
+  /** Com o atendente ativo, o perfil passou do limite por minuto: a mensagem foi encaminhada e o log registra um aviso */
+  limiteExcedido?: true;
+  /** Uso interno (log): a mensagem foi tratada na identificação e pode ter CPF e nascimento. A rota não devolve. */
+  mensagemDeIdentificacao?: true;
 }
 
 export class PerfilNaoEncontrado extends Error {}
 
-const MENSAGEM_OMITIDA = '(dados de identificação omitidos)';
+export const MENSAGEM_OMITIDA = '(dados de identificação omitidos)';
 
 // Claude quando houver ANTHROPIC_API_KEY; senão, o roteirizado
 let gerador: GeradorResposta = criarGerador();
@@ -88,6 +95,7 @@ interface Rodada {
   trilha: PassoTrilha[];
   llm?: InfoLlm;
   custoLlmUsd: number;
+  chamadas: ChamadaLlm[];
   perguntaReescrita?: string;
 }
 
@@ -106,7 +114,7 @@ async function rodarCamadas(
       nome,
       resultado: indice === 1 ? 'resolveu' : 'pulou',
     }));
-    return { resultado: { respostas: [mensagens.bloqueado] }, camada: 2, trilha, custoLlmUsd: 0 };
+    return { resultado: { respostas: [mensagens.bloqueado] }, camada: 2, trilha, custoLlmUsd: 0, chamadas: [] };
   }
   // O bloqueio venceu ou foi liberado: a sessão volta a pedir a confirmação
   if (perfil.cadastrado && sessao.estado === 'bloqueado') {
@@ -129,6 +137,7 @@ async function rodarCamadas(
     memoria: memoriaDa(sessao.id),
     rankingComContexto: false,
     custoLlmUsd: 0,
+    chamadas: [],
   };
 
   // Similaridade baixa: tenta de novo juntando a pergunta anterior do colaborador
@@ -140,7 +149,10 @@ async function rodarCamadas(
     if (precisaReescrever(contexto.texto, diretoTemTema)) {
       const { memoria } = contexto;
       const reescrita = await reescreverPergunta(gerador, mensagem, await memoria.trocas(), memoria.resumo);
-      if (reescrita) contexto.custoLlmUsd += reescrita.custoUsd;
+      if (reescrita) {
+        contexto.custoLlmUsd += reescrita.custoUsd;
+        contexto.chamadas.push({ tipo: 'reescrita', custoUsd: reescrita.custoUsd });
+      }
       if (reescrita?.pergunta) {
         const comReescrita = await buscarItens(reescrita.pergunta, perfil);
         // Reescrita que não acha nada na base não substitui a busca: segue o caminho sem reescrita
@@ -183,8 +195,21 @@ async function rodarCamadas(
     trilha,
     llm: contexto.llm,
     custoLlmUsd: contexto.custoLlmUsd,
+    chamadas: contexto.chamadas,
     perguntaReescrita: contexto.perguntaReescrita,
   };
+}
+
+/** Palavras da dúvida usadas quando ela não tem tema na base */
+const PALAVRAS_SEM_TEMA = 5;
+
+/** Tema do item mais próximo da dúvida (quando relevante) ou, sem ele, as primeiras palavras dela */
+async function temaDaDuvida(duvida: string, perfil: Perfil): Promise<string> {
+  const [primeiro] = await buscarItens(duvida, perfil);
+  if (passaGerada(primeiro, buscador.limiares)) return primeiro.item.tema;
+  const palavras = duvida.replace(/[?!.]+$/, '').trim().split(/\s+/);
+  const inicio = palavras.slice(0, PALAVRAS_SEM_TEMA).join(' ');
+  return `"${palavras.length > PALAVRAS_SEM_TEMA ? `${inicio}...` : inicio}"`;
 }
 
 /** Guarda o tema da última resposta resolvida, para a próxima mensagem poder continuar nele */
@@ -211,14 +236,19 @@ export async function processarMensagem(entrada: {
   if (!perfil) throw new PerfilNaoEncontrado(`Perfil "${entrada.perfilId}" não encontrado.`);
 
   const sessao = obterOuCriarSessao(perfil.id, entrada.sessaoId);
-  // O limite por minuto vale para o perfil: trocar de sessão não zera a contagem
-  const mensagensNoMinuto = registrarMensagem(perfil.id);
+  // O limite por minuto vale para o perfil: trocar de sessão não zera a contagem.
+  // Só contam as mensagens da esteira do bot: com o atendente ativo, toda mensagem é encaminhada.
+  const comAtendente = sessao.estado === 'com-atendente';
+  const mensagensNoMinuto = comAtendente ? contarMensagens(perfil.id) : registrarMensagem(perfil.id);
+  const limiteExcedido = comAtendente && mensagensNoMinuto > env.LIMITE_POR_MINUTO;
 
   let rodada = await rodarCamadas(perfil, sessao, entrada.mensagem, mensagensNoMinuto);
   const eraIdentificacao = rodada.camada === 2;
+  const { outrasPendentes = [] } = rodada.resultado;
   let respostas = rodada.resultado.respostas;
   let llm = rodada.llm;
   let custoLlmUsd = rodada.custoLlmUsd;
+  const chamadas = [...rodada.chamadas];
 
   // Dúvida guardada antes da identificação: responde logo depois da confirmação
   const pendente = rodada.resultado.reprocessar;
@@ -229,6 +259,12 @@ export async function processarMensagem(entrada: {
     respostas = [`${respostas[0]} ${primeira}`, ...demais];
     llm = rodada.llm ?? llm;
     custoLlmUsd += rodada.custoLlmUsd;
+    chamadas.push(...rodada.chamadas);
+    // As outras dúvidas guardadas só são lembradas, no mesmo balão
+    if (outrasPendentes.length > 0) {
+      const temas = [...new Set(await Promise.all(outrasPendentes.map((outra) => temaDaDuvida(outra, perfil))))];
+      respostas[respostas.length - 1] += ` ${mensagens.outrasDuvidas(temas)}`;
+    }
   }
 
   // Mensagens da identificação podem ter CPF e nascimento: não entram no histórico (que vai para o Claude)
@@ -242,7 +278,10 @@ export async function processarMensagem(entrada: {
   const perguntaDeConteudo = pendente ?? entrada.mensagem;
   if (ehTrocaDeConteudo(rodada.camada, resultado, perguntaDeConteudo)) {
     const troca = { pergunta: perguntaDeConteudo, respostas: resultado.respostas };
-    custoLlmUsd += await memoriaDa(sessao.id).adicionar(troca, gerador.resumir?.bind(gerador));
+    const custoResumo = await memoriaDa(sessao.id).adicionar(troca, gerador.resumir?.bind(gerador));
+    // A troca que tira as mais antigas da janela faz o Claude resumir, mesmo numa resposta da camada 6
+    if (custoResumo > 0) chamadas.push({ tipo: 'resumo', custoUsd: custoResumo });
+    custoLlmUsd += custoResumo;
   }
 
   return {
@@ -262,6 +301,10 @@ export async function processarMensagem(entrada: {
     alerta: resultado.alerta ?? false,
     custo: { mensagensBot: respostas.length, llmUsd: custoLlmUsd },
     // Sem chamada ao gerador nesta mensagem, informa só o modo configurado
-    llm: llm ?? { modo: gerador.modo },
+    llm: { ...(llm ?? { modo: gerador.modo }), chamadas },
+    llmUsada: llm !== undefined,
+    ...(limiteExcedido && { limiteExcedido }),
+    // Com dúvida pendente, a camada final é outra, mas a mensagem digitada era a confirmação
+    ...(eraIdentificacao && { mensagemDeIdentificacao: true as const }),
   };
 }

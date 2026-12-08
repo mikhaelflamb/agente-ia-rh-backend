@@ -87,7 +87,10 @@
       "levei suspensao, mexe no meu vale?",
       "faltei, perco quanto do vale?",
       "falta desconta do vr?",
-      "quantos reais desconta do vale por dia de falta"
+      "quantos reais desconta do vale por dia de falta",
+      "o vale desconta se eu trabalhar só 15 dias?",
+      "trabalhei metade do mês, desconta do vale?",
+      "se eu trabalhar menos dias o vale diminui?"
     ],
     "respostaAprovada": "Sim. Faltas, atestados, suspensões e declarações de comparecimento acima de meia jornada geram desconto de R$ 47,00 por dia no benefício.",
     "publico": { "contratos": ["CLT", "PJ"] },
@@ -129,7 +132,10 @@
       "entrei dia 20, vou receber o vale cheio?",
       "no primeiro mes o vale vem proporcional?",
       "fui admitido depois do dia 15, como fica o ticket",
-      "recebo o va inteiro no mes que entrei?"
+      "recebo o va inteiro no mes que entrei?",
+      "se eu trabalhar só 15 dias recebo o vale inteiro?",
+      "trabalhei metade do mês, como fica o vale?",
+      "se eu trabalhar menos dias no mês o vale é proporcional?"
     ],
     "respostaAprovada": "No mês da admissão o valor é proporcional aos dias trabalhados. Se você entrou depois da compra mensal, que acontece por volta do dia 15, recebe o proporcional junto com o valor integral do mês seguinte.",
     "publico": { "contratos": ["CLT", "PJ"] },

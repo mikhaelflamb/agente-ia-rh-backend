@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { perfis } from '../../src/data/carregar.js';
-import { criarAppDeTeste } from '../helpers/app.js';
+import { confirmacaoCerta, criarAppDeTeste } from '../helpers/app.js';
 
 // Casos cobertos (GET /api/alertas e GET /api/lacunas):
 // - listas vazias no início
@@ -53,6 +53,16 @@ describe('GET /api/alertas', () => {
       if (perfil.cadastrado) expect(corpo).not.toContain(perfil.confirmacao.nascimento);
     }
   });
+
+  it('o POST /api/chat não devolve a marcação interna da mensagem de identificação', async () => {
+    const { sessaoId } = await teste.enviar('bruno', 'oi');
+    const resposta = await teste.requisitar({
+      method: 'POST',
+      url: '/api/chat',
+      payload: { perfilId: 'bruno', mensagem: confirmacaoCerta('bruno'), sessaoId },
+    });
+    expect(resposta.json()).not.toHaveProperty('mensagemDeIdentificacao');
+  });
 });
 
 describe('GET /api/lacunas', () => {
@@ -76,5 +86,12 @@ describe('GET /api/lacunas', () => {
     for (const perfil of perfis) {
       if (perfil.cadastrado) expect(corpo).not.toContain(perfil.confirmacao.nascimento);
     }
+  });
+
+  it('a lacuna guarda a pergunta com CPF, telefone e data mascarados', async () => {
+    await teste.perguntar('carla', 'posso tirar day off em 25/12? meu cpf é 123.456.789-09, tel (62) 99999-1234');
+
+    const [lacuna] = await teste.listar<Lacuna>('/api/lacunas');
+    expect(lacuna.pergunta).toBe('posso tirar day off em [DATA]? meu cpf é [CPF], tel [TELEFONE]');
   });
 });
